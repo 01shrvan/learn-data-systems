@@ -55,9 +55,9 @@ const pillars = [
     <div class="mx-auto w-full max-w-deck px-gutter py-20 lg:py-28">
       <p class="spec anim-rise text-live">A hands-on course</p>
 
-      <h1 class="anim-rise mt-6 max-w-[16ch] text-plate" style="animation-delay:80ms">
+      <h1 class="anim-rise mt-6 max-w-[16ch] text-hero" style="animation-delay:80ms">
         Everything above the database is easy.
-        <span class="block text-ink-dim">This is the hard part.</span>
+        <span class="block text-live">This is the hard part.</span>
       </h1>
 
       <p
@@ -147,7 +147,13 @@ const pillars = [
                   </span>
                 </span>
                 <span class="spec shrink-0 text-ink-dim">
-                  {node.lessons.length} lessons / {formatDuration(node.minutes)}
+                  {
+                    node.lessons.length > 0 ? (
+                      `${node.lessons.length} lessons / ${formatDuration(node.minutes)}`
+                    ) : (
+                      <span class="border border-rule-strong px-1.5 py-0.5">being written</span>
+                    )
+                  }
                 </span>
               </a>
             </li>
