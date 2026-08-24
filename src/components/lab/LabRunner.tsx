@@ -183,24 +183,24 @@ export default function LabRunner({ labKey, starter, tests, solution }: Props) {
   const passCount = results.filter((r) => r.passed).length;
 
   return (
-    <div class="lab" data-status={status}>
-      <div class="lab__toolbar">
-        <div class="lab__title">
-          <span class="eyebrow">Your implementation</span>
+    <div class="border border-rule-strong">
+      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-rule bg-plate px-4 py-3">
+        <div class="flex items-center gap-3">
+          <span class="spec text-live">Your implementation</span>
           {alreadyDone && status === 'idle' && (
-            <span class="lab__badge">Completed earlier</span>
+            <span class="spec border border-pass px-1.5 py-0.5 text-pass">done earlier</span>
           )}
         </div>
-        <div class="lab__actions">
-          <button type="button" class="btn btn--ghost" onClick={reset}>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="btn btn-quiet" onClick={reset}>
             Reset
           </button>
-          <button type="button" class="btn btn--ghost" onClick={reveal}>
+          <button type="button" class="btn btn-quiet" onClick={reveal}>
             {revealed ? 'Solution shown' : 'Show solution'}
           </button>
           <button
             type="button"
-            class="btn btn--primary"
+            class="btn btn-live"
             onClick={run}
             disabled={status === 'running'}
           >
@@ -209,58 +209,72 @@ export default function LabRunner({ labKey, starter, tests, solution }: Props) {
         </div>
       </div>
 
-      <div class="lab__editor" ref={host} />
+      <div class="h-[26rem] overflow-hidden" ref={host} />
 
-      <div class="lab__results" aria-live="polite">
+      <div class="space-y-3 border-t border-rule p-4" aria-live="polite">
         {status === 'idle' && (
-          <p class="lab__hint">
-            Press <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd> to run. Nothing is uploaded — your
-            code executes in a sandboxed worker in this tab.
+          <p class="text-step--1 leading-relaxed text-ink-dim">
+            Press <span class="font-mono text-ink-soft">Ctrl/⌘ + Enter</span> to run. Nothing is
+            uploaded — your code executes in a sandboxed worker in this tab.
           </p>
         )}
 
         {status === 'timeout' && (
-          <div class="lab__banner lab__banner--fail">
-            <strong>Timed out after {RUN_TIMEOUT_MS / 1000}s.</strong> Something didn&rsquo;t
-            terminate — check your loop conditions and whether every index actually advances.
+          <div class="border border-fail bg-plate p-4 text-step--1 leading-relaxed">
+            <strong class="text-fail">Timed out after {RUN_TIMEOUT_MS / 1000}s.</strong>{' '}
+            <span class="text-ink-soft">
+              Something didn&rsquo;t terminate — check your loop conditions and whether every index
+              actually advances.
+            </span>
           </div>
         )}
 
         {crash && (
-          <div class="lab__banner lab__banner--fail">
-            <pre>{crash}</pre>
+          <div class="border border-fail bg-plate p-4">
+            <pre class="whitespace-pre-wrap font-mono text-[0.8rem] leading-relaxed text-ink-soft">
+              {crash}
+            </pre>
           </div>
         )}
 
         {results.length > 0 && (
           <>
-            <div
-              class={`lab__banner ${
-                status === 'passed' ? 'lab__banner--pass' : 'lab__banner--fail'
+            <p
+              class={`spec border px-4 py-3 ${
+                status === 'passed' ? 'border-pass text-pass' : 'border-fail text-fail'
               }`}
             >
-              {status === 'passed' ? (
-                <strong>All {results.length} tests passed. Lab complete.</strong>
-              ) : (
-                <strong>
-                  {passCount} of {results.length} passing.
-                </strong>
-              )}
-            </div>
-            <ol class="lab__list">
+              {status === 'passed'
+                ? `all ${results.length} tests passed — lab complete`
+                : `${passCount} of ${results.length} passing`}
+            </p>
+
+            <ol class="space-y-2">
               {results.map((result) => (
-                <li key={result.name} class={`lab__case ${result.passed ? 'is-pass' : 'is-fail'}`}>
-                  <span class="lab__marker" aria-hidden="true">
+                <li key={result.name} class="flex gap-3 bg-plate p-3">
+                  <span
+                    class={`spec shrink-0 pt-0.5 ${result.passed ? 'text-pass' : 'text-fail'}`}
+                    aria-hidden="true"
+                  >
                     {result.passed ? '✓' : '✕'}
                   </span>
-                  <div class="lab__case-body">
-                    <span class="lab__case-name">{result.name}</span>
+                  <div class="min-w-0 space-y-2">
+                    <span
+                      class={`block text-step--1 leading-relaxed ${
+                        result.passed ? 'text-ink-dim' : 'text-ink'
+                      }`}
+                    >
+                      {result.name}
+                    </span>
                     {!result.passed && result.message && (
-                      <pre class="lab__message">{result.message}</pre>
+                      <pre class="whitespace-pre-wrap break-words bg-stock p-3 font-mono text-[0.8rem] leading-relaxed text-fail">
+                        {result.message}
+                      </pre>
                     )}
                     {!result.passed && result.hint && (
-                      <p class="lab__tip">
-                        <span class="eyebrow">Hint</span> {result.hint}
+                      <p class="text-step--1 leading-relaxed text-ink-soft">
+                        <span class="spec mr-2 text-live">hint</span>
+                        {result.hint}
                       </p>
                     )}
                   </div>
@@ -271,9 +285,14 @@ export default function LabRunner({ labKey, starter, tests, solution }: Props) {
         )}
 
         {logs.length > 0 && (
-          <details class="lab__logs">
-            <summary>console output ({logs.length})</summary>
-            <pre>{logs.join('\n')}</pre>
+          <details>
+            <summary class="spec cursor-pointer text-ink-dim">
+              console output ({logs.length})
+            </summary>
+            <pre class="mt-2 max-h-56 overflow-y-auto whitespace-pre-wrap bg-plate p-3 font-mono text-[0.8rem] leading-relaxed text-ink-soft">
+              {logs.join('
+')}
+            </pre>
           </details>
         )}
       </div>

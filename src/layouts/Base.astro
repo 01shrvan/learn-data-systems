@@ -1,47 +1,70 @@
 ---
-import '../styles/global.css';
 import '../styles/app.css';
-import Header from '../components/Header.astro';
-import Footer from '../components/Footer.astro';
+import Shell from '../components/Shell.astro';
 
 interface Props {
   title: string;
   description: string;
   /** Suppress the site-name suffix on pages that are already fully titled. */
   bareTitle?: boolean;
+  /** Course pages need room for the contents rail; everything else stays narrow. */
+  width?: 'column' | 'deck';
 }
 
-const { title, description, bareTitle = false } = Astro.props;
-const fullTitle = bareTitle ? title : `${title} · Learn Data Systems`;
+const { title, description, bareTitle = false, width = 'column' } = Astro.props;
+const pageTitle = bareTitle ? title : `${title} — Learn Data Systems`;
 const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url.origin);
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" class="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{fullTitle}</title>
-    <meta name="description" content={description} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
     <link rel="canonical" href={canonical} />
-    <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#08090a" />
+
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
 
     <meta property="og:type" content="website" />
-    <meta property="og:title" content={fullTitle} />
+    <meta property="og:site_name" content="Learn Data Systems" />
+    <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={pageTitle} />
+    <meta name="twitter:description" content={description} />
 
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="sitemap" href="/sitemap-index.xml" />
+    <meta name="theme-color" content="#12161c" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)" />
+
+    <script is:inline>
+      // Set the theme before first paint so the page never flashes the wrong one.
+      (() => {
+        try {
+          const saved = localStorage.getItem('theme');
+          const dark = saved === 'dark';
+          document.documentElement.classList.toggle('dark', dark);
+          document.documentElement.classList.toggle('light', !dark);
+        } catch {
+          /* storage blocked; the light default in the markup stands */
+        }
+      })();
+    </script>
   </head>
-  <body>
-    <a class="skip-link" href="#main">Skip to content</a>
-    <Header />
-    <main id="main">
+
+  <body class="tooth">
+    <a
+      href="#main"
+      class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:border focus:border-live focus:bg-ink focus:px-4 focus:py-2 focus:text-stock"
+    >
+      Skip to content
+    </a>
+
+    <Shell width={width}>
       <slot />
-    </main>
-    <Footer />
+    </Shell>
   </body>
 </html>

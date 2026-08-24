@@ -1,0 +1,175 @@
+---
+title: Faults Are Not Failures
+module: 01-foundations
+order: 2
+summary: A reliable system is not one where nothing goes wrong. It is one where things go wrong constantly and the user never finds out.
+minutes: 10
+objectives:
+  - State the difference between a fault and a failure, and why the distinction changes what you build
+  - Classify a real incident as hardware, software, or human, and predict how it correlates
+  - Explain why deliberately causing faults is a reliability technique rather than recklessness
+  - Decide honestly when reliability is worth paying for and when it is not
+furtherReading:
+  - label: "Netflix — Chaos Engineering: the principles"
+    href: https://principlesofchaos.org/
+  - label: "Google SRE Book — Embracing Risk"
+    href: https://sre.google/sre-book/embracing-risk/
+---
+
+import Quiz from '../../../components/mdx/Quiz';
+
+There is a distinction underneath all of reliability engineering, and it is
+worth being pedantic about because everything else follows from it.
+
+<KeyIdea>
+A **fault** is one component deviating from its spec. A **failure** is the
+system as a whole stopping doing what the user needed. Faults are inevitable.
+Failures are optional.
+</KeyIdea>
+
+A disk that returns corrupt bytes is a fault. A user who cannot load their
+invoice is a failure. The entire discipline consists of building things where
+the first does not turn into the second.
+
+This reframes the goal in a way that is much more useful than "make it
+reliable." You are not trying to prevent faults — you cannot; the universe is
+not cooperating. You are trying to break the *causal chain* from fault to
+failure.
+
+## Three kinds of fault, and why they behave differently
+
+### Hardware faults
+
+Disks die. Memory flips a bit. A backhoe finds a fibre line. For a long time
+this was the whole story, and the answer was redundancy: RAID arrays, dual power
+supplies, hot-swappable everything.
+
+The useful property of hardware faults is that they are mostly **independent**.
+One machine's disk dying tells you almost nothing about whether another
+machine's disk is about to die. That independence is what makes redundancy work
+— two disks with a 1-in-1000 annual failure rate fail together far less often
+than one does alone.
+
+<Callout type="note" title="Mostly independent">
+Mostly. Disks bought in the same batch, installed on the same day, running the
+same workload, at the same temperature, have correlated wear. A rack sharing one
+power feed shares one power fault. When a redundancy calculation looks
+implausibly good, the assumption of independence is usually where it went wrong.
+</Callout>
+
+### Software faults
+
+A software fault is a bug that lies in wait for a specific condition: the leap
+second, the 2GB file, the input containing an emoji, the cache that fills at
+exactly the wrong rate.
+
+These are far nastier than hardware faults for one reason:
+
+<KeyIdea label="The dangerous property">
+Software faults are **systematic and correlated**. The same bug is on every one
+of your nodes, waiting for the same trigger. Redundancy does not help — you have
+made three identical copies of the same mistake.
+</KeyIdea>
+
+This is why adding a second server does nothing for a null-pointer exception in
+your request handler, and why the fixes for software faults look completely
+different: careful thinking about assumptions, tests that cover the boundaries,
+process isolation, letting processes crash and restart, and measuring things in
+production so a violated assumption is visible before it is fatal.
+
+### Human faults
+
+Configuration changes made by operators are, in most surveyed systems, the
+single largest cause of outages — well ahead of hardware.
+
+The unproductive response is to demand that humans be more careful. Humans are
+not more careful; they are tired, and it is 4pm on a Friday. The productive
+responses design around it:
+
+- **Make the dangerous thing hard and the safe thing easy.** A staging
+  environment that is genuinely like production. A migration tool that refuses
+  to run without a dry run first.
+- **Decouple where mistakes happen from where they hurt.** A sandbox with real
+  data and no ability to affect real users.
+- **Make recovery fast.** Fast rollback beats careful deployment, because you
+  will need rollback either way and the careful deployment did not prevent it.
+- **Measure.** If the error rate is on a screen someone looks at, a bad deploy
+  is a five-minute incident instead of a five-hour one.
+
+<Callout type="trap" title="Blame is a debugging dead end">
+"Human error" as a root cause ends the investigation exactly one step too early.
+The useful question is never "who typed the wrong command" but "why was typing
+the wrong command possible, easy, and unnoticed for forty minutes?" The first
+question produces a chastened engineer. The second produces a system that
+tolerates chastened engineers.
+</Callout>
+
+## Causing faults on purpose
+
+If failures come from untested paths, then the only way to know your fault
+tolerance works is to use it. Continuously.
+
+That is what chaos engineering actually is, stripped of the branding: killing a
+random production node during working hours, on purpose, so that the code path
+which handles a dead node is executed every day rather than for the first time
+during a real incident at 3am.
+
+<KeyIdea>
+A fault-tolerance mechanism that is never exercised does not exist. It is
+untested code that you believe works, which is the most expensive kind.
+</KeyIdea>
+
+Note the "during working hours" part. The point is not to prove the system
+survives; it is to be *watching* when it doesn't.
+
+## When reliability is not worth it
+
+Reliability costs real money and real engineering time, and there are honest
+cases for buying less of it: a prototype for ten internal users, a free tier
+where the deal is explicitly best-effort, a scraper that can simply run again
+tomorrow.
+
+The trap is that this trade-off is usually made implicitly, by not thinking
+about it, and then discovered later at the worst moment. Making it explicitly —
+*we accept up to four hours of downtime a month on this service, and here is
+what we would have spent to avoid it* — is a completely different thing from
+having drifted into it.
+
+<Callout type="warning">
+The reliability you have is the reliability you have practised. If the runbook
+has never been run, the backup has never been restored, and the failover has
+never been triggered, then your actual availability figure is unknown — and it
+is customary for unknown figures to be worse than the assumed ones.
+</Callout>
+
+<Quiz
+  client:visible
+  id="m1l2-correlated"
+  question="You run three replicas of a service. A bug causes a crash whenever a request contains a certain Unicode sequence. A user sends that request, and it is retried across replicas. What happens, and what does it tell you?"
+  choices={[
+    {
+      text: "Two replicas survive, because redundancy tolerates one node failing.",
+      why: "Redundancy tolerates *independent* faults. This fault is present in all three replicas identically, and the trigger reaches each of them in turn."
+    },
+    {
+      text: "All three crash, because the fault is systematic — redundancy multiplied the bug rather than covering it.",
+      why: "Correct. This is the defining difference between hardware and software faults. The retry logic, meant to improve reliability, becomes the delivery mechanism that takes down the whole fleet."
+    },
+    {
+      text: "The load balancer will route around it after health checks fail.",
+      why: "Health checks will indeed mark the instances unhealthy — after they have all crashed. Routing around a fault requires somewhere healthy to route to, and there isn't one."
+    },
+    {
+      text: "This is a hardware fault, since the process is being killed by the OS.",
+      why: "The OS terminating a process that faulted is the symptom, not the cause. Nothing physical failed; the same input on new hardware produces the same crash."
+    }
+  ]}
+  answer={1}
+/>
+
+## What to take away
+
+Faults are the input; failures are the output; your design is the function in
+between. Hardware faults are independent and yield to redundancy. Software
+faults are correlated and do not. Human faults are the most common of all, and
+yield only to systems that assume humans will make them.

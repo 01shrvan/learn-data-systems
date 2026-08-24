@@ -16,14 +16,16 @@ export default function ResetProgress() {
   return (
     <button
       type="button"
-      class="linkish"
+      class="spec text-ink-dim underline decoration-rule-strong underline-offset-4 transition-colors duration-200 hover:text-fail"
       onClick={() => {
-        if (window.confirm(`Clear all ${count} completed items and saved lab code on this device?`)) {
+        if (
+          window.confirm(`Clear all ${count} completed items and saved lab code on this device?`)
+        ) {
           resetAll();
         }
       }}
     >
-      Reset my progress ({count} completed)
+      Reset progress ({count})
     </button>
   );
 }

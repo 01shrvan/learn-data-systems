@@ -1,0 +1,155 @@
+---
+title: There Is No Such Thing As "The Database"
+module: 01-foundations
+order: 1
+summary: The thing you draw as one box on the architecture diagram is six systems in a trenchcoat, and you are the one holding it together.
+minutes: 8
+objectives:
+  - Name the components that hide behind the word "database" in a typical application
+  - Explain why the guarantees of a composed system are weaker than the guarantees of its parts
+  - Identify who is responsible for correctness when data lives in two places at once
+furtherReading:
+  - label: "Pat Helland — Data on the Outside versus Data on the Inside"
+    href: https://www.cidrdb.org/cidr2005/papers/P12.pdf
+---
+
+import Quiz from '../../../components/mdx/Quiz';
+
+Draw the architecture of the last thing you built. There is probably a box
+labelled *database*, with an arrow going into it.
+
+That box is a lie, and it is a useful place to start, because almost everything
+that goes wrong in a data-intensive system goes wrong in the gap between what
+the box promises and what the arrangement of parts behind it actually
+delivers.
+
+## What is actually in the box
+
+A modest web application, three years old, with real users, typically stores its
+data across something like this:
+
+- **A relational database**, holding the records the business would be sued for
+  losing.
+- **A cache**, holding a copy of the expensive-to-compute answers, so the
+  database is not asked the same question four thousand times a second.
+- **A search index**, holding a different copy of the same data, arranged so
+  that a human can find a record by typing three-quarters of its name.
+- **A queue or stream**, holding work that has been accepted but not yet done —
+  emails to send, thumbnails to generate, invoices to reconcile.
+- **An object store**, holding the things too large to put in a row: uploads,
+  exports, backups.
+- **An analytics warehouse**, holding a third copy of the same data, arranged
+  so somebody can ask how many of them there were last Tuesday.
+
+None of these is *the database*. Each is a specialised tool with its own
+durability guarantees, its own failure modes, and its own opinion about what
+should happen when two people write at once.
+
+<KeyIdea>
+Once your data lives in more than one system, you have stopped being an
+application developer and started being a database designer. The composite
+system — the one your users actually experience — has no documentation, no
+vendor, and exactly one maintainer.
+</KeyIdea>
+
+## Guarantees do not compose
+
+Here is the uncomfortable part. Your relational database guarantees that a
+committed write is durable. Your search index guarantees that a committed write
+is durable. Put them together with "write to the database, then update the
+index" and the pair guarantees *nothing of the sort*.
+
+Consider the sequence:
+
+```text
+1. INSERT INTO products ... ✓ committed, durable
+2. searchIndex.add(product)  ✗ process killed here
+```
+
+The record exists. It is not findable. No individual component has broken its
+promise — the database kept its data, the index kept its (older) data — and yet
+the system as a whole is now wrong in a way that no amount of reading either
+system's documentation would have warned you about.
+
+<Callout type="trap" title="The write-then-write trap">
+Any time you see two consecutive writes to two different systems in the same
+function, you are looking at a place where the process can die in between. This
+is not a hypothetical: deploys restart processes, autoscalers kill pods, and
+kernels reap the memory-hungry. If the two writes must agree, something has to
+make them agree — a retry with a durable record of intent, a change stream read
+from the database's own log, or an accepted, documented window of
+inconsistency.
+</Callout>
+
+## So what is a "data system"?
+
+The useful definition is not about the technology. It is about the boundary:
+
+<KeyIdea label="Working definition">
+A **data system** is whatever collection of tools you have assembled such that,
+from the outside, it appears to store and return your application's data
+correctly. The boundary is drawn by the promise you make to your users, not by
+the vendor's product page.
+</KeyIdea>
+
+This matters because it puts the responsibility in the right place. When a
+customer says "I saved it and it disappeared," it is no defence that PostgreSQL
+was working correctly. You designed the composite. It is yours.
+
+<Callout type="history">
+This is a relatively new problem. For a couple of decades, "the database" really
+was one box — you bought a licence from Oracle or IBM, and the guarantees you
+got were the guarantees you had. The unbundling into caches, indexes, queues and
+warehouses bought enormous performance and flexibility, and quietly transferred
+the job of maintaining consistency from a vendor's engineering team to yours.
+</Callout>
+
+## Three questions worth more than any technology choice
+
+Everything in this course comes back to three properties, which get a lesson
+each:
+
+**Reliability.** The system keeps working correctly even when things go wrong.
+Not *if* — *when*. Disks fail, networks partition, and somebody will run the
+migration against production.
+
+**Scalability.** As the load grows, there are reasonable ways to keep
+performance acceptable. Note the weasel words: load and performance both have to
+be defined before this sentence means anything, which is most of what the next
+two lessons are about.
+
+**Maintainability.** People can work productively on the system over time —
+including the people who arrive after you leave, who will have no idea why any
+of it is like this.
+
+<Quiz
+  client:visible
+  id="m1l1-composite"
+  question="Your app writes an order to Postgres, then publishes an `order.created` event to a queue. The process is killed between the two. Which statement is true?"
+  choices={[
+    {
+      text: "Postgres has violated durability, because the order is not fully processed.",
+      why: "Postgres promised that a committed row survives a crash, and it did. Durability is a promise about one system's own data, not about the work your application intended to do next."
+    },
+    {
+      text: "No component broke its guarantee, but the composite system is now inconsistent.",
+      why: "Correct. Both systems are individually behaving exactly as documented. The inconsistency lives in the gap between them — which is precisely the part nobody owns unless you decide to own it."
+    },
+    {
+      text: "The queue will eventually receive the event, because queues retry.",
+      why: "A queue retries messages it has received. This one was never sent — the process died before the publish call. There is nothing anywhere holding the intent to publish it."
+    },
+    {
+      text: "Wrapping both calls in a database transaction would fix it.",
+      why: "A database transaction can only roll back the database. It has no control over an external queue, and committing the transaction still leaves the publish outside it. The usual fix is to write the intent into the same transaction — the outbox pattern — and publish from there."
+    }
+  ]}
+  answer={1}
+/>
+
+## What to take away
+
+The word "database" hides a system you designed and are responsible for. For the
+rest of this course, when you read a guarantee, ask the two questions that
+follow from this lesson: *whose* guarantee is it, and *what happens at the seam*
+between it and the next component along.

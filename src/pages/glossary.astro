@@ -1,0 +1,149 @@
+---
+import { getCollection, render } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import { mdxComponents } from '../components/mdx/registry';
+
+const entries = (await getCollection('glossary')).sort((a, b) =>
+  a.data.term.localeCompare(b.data.term),
+);
+
+const rendered = await Promise.all(
+  entries.map(async (entry) => ({ entry, Content: (await render(entry)).Content })),
+);
+
+const slugFor = (term: string) => term.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+---
+
+<Base
+  title="Glossary"
+  description="Every term this course introduces, defined once, in plain language."
+>
+  <div class="wrap glossary-page">
+    <PageHead
+      title="Glossary"
+      summary="Every term the course introduces, defined once. Most of the difficulty in this field is vocabulary standing in front of an idea you already understand."
+      meta={[`${entries.length} terms`]}
+    />
+
+    {
+      entries.length > 0 && (
+        <nav class="glossary-jump" aria-label="Jump to term">
+          {entries.map((entry) => (
+            <a href={`#${slugFor(entry.data.term)}`}>{entry.data.term}</a>
+          ))}
+        </nav>
+      )
+    }
+
+    <dl class="glossary">
+      {
+        rendered.map(({ entry, Content }) => (
+          <div class="glossary__entry" id={slugFor(entry.data.term)}>
+            <dt>
+              {entry.data.term}
+              {entry.data.aka.length > 0 && (
+                <span class="glossary__aka">also: {entry.data.aka.join(', ')}</span>
+              )}
+            </dt>
+            <dd>
+              <p class="glossary__short">{entry.data.short}</p>
+              <div class="prose glossary__body">
+                <Content components={mdxComponents} />
+              </div>
+              {entry.data.seeAlso.length > 0 && (
+                <p class="glossary__see">
+                  See also:{' '}
+                  {entry.data.seeAlso.map((term, index) => (
+                    <>
+                      {index > 0 && ', '}
+                      <a href={`#${slugFor(term)}`}>{term}</a>
+                    </>
+                  ))}
+                </p>
+              )}
+            </dd>
+          </div>
+        ))
+      }
+    </dl>
+  </div>
+</Base>
+
+<style>
+  .glossary-page {
+    padding-block: var(--s-7) var(--s-9);
+  }
+
+  .glossary-jump {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2);
+    margin-bottom: var(--s-7);
+    padding-bottom: var(--s-5);
+    border-bottom: 1px solid var(--hairline);
+  }
+  .glossary-jump a {
+    font-size: 0.75rem;
+    color: var(--fg-2);
+    text-decoration: none;
+    border: 1px solid var(--hairline);
+    border-radius: 99px;
+    padding: 0.15em 0.7em;
+  }
+  .glossary-jump a:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .glossary {
+    display: grid;
+    gap: var(--s-6);
+  }
+  .glossary__entry {
+    display: grid;
+    grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+    gap: var(--s-5);
+    padding-top: var(--s-5);
+    border-top: 1px solid var(--hairline);
+    scroll-margin-top: calc(var(--header-h) + var(--s-5));
+  }
+  .glossary dt {
+    color: var(--fg-0);
+    font-weight: 600;
+    font-size: var(--step-1);
+    letter-spacing: -0.01em;
+    display: grid;
+    gap: var(--s-1);
+    align-content: start;
+  }
+  .glossary__aka {
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--fg-3);
+  }
+  .glossary dd {
+    margin: 0;
+    display: grid;
+    gap: var(--s-3);
+  }
+  .glossary__short {
+    color: var(--fg-1);
+    max-width: var(--measure);
+  }
+  .glossary__body {
+    font-size: var(--step--1);
+    color: var(--fg-2);
+  }
+  .glossary__see {
+    font-size: var(--step--1);
+    color: var(--fg-3);
+  }
+
+  @media (max-width: 52rem) {
+    .glossary__entry {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s-3);
+    }
+  }
+</style>

@@ -1,5 +1,11 @@
 ---
-import { getCurriculum, labHref, lessonHref, practiceHref, progressKey, unprefix } from '../lib/curriculum';
+import {
+  getCurriculum,
+  labHref,
+  lessonHref,
+  practiceHref,
+  progressKey,
+} from '../lib/curriculum';
 
 interface Props {
   /** Content id of the page currently open, so it can be marked active. */
@@ -8,35 +14,50 @@ interface Props {
 
 const { currentId } = Astro.props;
 const { modules } = await getCurriculum();
-const path = Astro.url.pathname;
+const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+
+const row =
+  'group flex items-baseline gap-2.5 border-l py-1.5 pl-3 text-step--1 leading-snug transition-colors duration-200';
+const idle = 'border-rule text-ink-soft hover:border-rule-strong hover:text-ink';
+const here = 'border-live text-live';
+
+/** Small square that fills in once the step is complete. */
+const pip =
+  'mt-1.5 size-1.5 shrink-0 border border-ink-dim transition-colors group-data-[done]:border-live group-data-[done]:bg-live';
 ---
 
-<nav class="toc-rail" aria-label="Course contents">
-  <p class="toc-rail__heading eyebrow">Contents</p>
-  <ol class="toc-rail__modules">
+<nav aria-label="Course contents" class="space-y-7">
+  <p class="spec text-ink-dim">Contents</p>
+
+  <ol class="space-y-6">
     {
       modules.map((node) => (
-        <li class="toc-rail__module">
+        <li>
           <a
-            class="toc-rail__module-link"
             href={node.href}
             aria-current={path === node.href ? 'page' : undefined}
+            class:list={[
+              'flex items-baseline gap-2.5 text-step--1 font-medium tracking-tight transition-colors duration-200',
+              path === node.href ? 'text-live' : 'hover:text-live',
+            ]}
           >
-            <span class="toc-rail__num">{String(node.module.data.order).padStart(2, '0')}</span>
+            <span class="spec text-ink-dim">
+              {String(node.module.data.order).padStart(2, '0')}
+            </span>
             <span>{node.module.data.shortTitle}</span>
           </a>
 
-          <ol class="toc-rail__items">
+          <ol class="mt-2">
             {node.lessons.map((lesson) => (
               <li>
                 <a
-                  class="toc-rail__item"
                   href={lessonHref(lesson)}
                   data-progress-key={progressKey('lesson', lesson.id)}
                   aria-current={currentId === lesson.id ? 'page' : undefined}
+                  class:list={[row, currentId === lesson.id ? here : idle]}
                 >
-                  <span class="toc-rail__dot" aria-hidden="true" />
-                  <span class="toc-rail__label">{lesson.data.title}</span>
+                  <span class={pip} aria-hidden="true" />
+                  <span class="group-data-[done]:text-ink-dim">{lesson.data.title}</span>
                 </a>
               </li>
             ))}
@@ -44,14 +65,14 @@ const path = Astro.url.pathname;
             {node.labs.map((lab) => (
               <li>
                 <a
-                  class="toc-rail__item toc-rail__item--lab"
                   href={labHref(lab)}
                   data-progress-key={progressKey('lab', lab.id)}
                   aria-current={currentId === lab.id ? 'page' : undefined}
+                  class:list={[row, currentId === lab.id ? here : idle]}
                 >
-                  <span class="toc-rail__dot" aria-hidden="true" />
-                  <span class="toc-rail__label">{lab.data.title}</span>
-                  <span class="toc-rail__tag">Lab</span>
+                  <span class={pip} aria-hidden="true" />
+                  <span class="group-data-[done]:text-ink-dim">{lab.data.title}</span>
+                  <span class="spec ml-auto shrink-0 text-live">lab</span>
                 </a>
               </li>
             ))}
@@ -59,13 +80,14 @@ const path = Astro.url.pathname;
             {node.assignments.length > 0 && (
               <li>
                 <a
-                  class="toc-rail__item toc-rail__item--practice"
                   href={practiceHref(node.module)}
                   aria-current={path === practiceHref(node.module) ? 'page' : undefined}
+                  class:list={[row, path === practiceHref(node.module) ? here : idle]}
                 >
-                  <span class="toc-rail__dot" aria-hidden="true" />
-                  <span class="toc-rail__label">
-                    Practice ({node.assignments.length} questions)
+                  <span class="mt-1.5 size-1.5 shrink-0 border border-ink-dim" aria-hidden="true" />
+                  <span>Practice</span>
+                  <span class="spec ml-auto shrink-0 text-ink-dim">
+                    {node.assignments.length}
                   </span>
                 </a>
               </li>
@@ -76,19 +98,3 @@ const path = Astro.url.pathname;
     }
   </ol>
 </nav>
-
-<script>
-  import { getCompleted, onProgressChange } from '../lib/progress';
-
-  // The rail itself is static HTML; only the completion ticks are dynamic, so
-  // this stays a few lines of DOM work rather than a hydrated component.
-  const paint = () => {
-    const done = getCompleted();
-    document.querySelectorAll<HTMLElement>('[data-progress-key]').forEach((el) => {
-      el.classList.toggle('is-done', el.dataset.progressKey! in done);
-    });
-  };
-
-  paint();
-  onProgressChange(paint);
-</script>

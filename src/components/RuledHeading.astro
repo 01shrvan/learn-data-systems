@@ -1,0 +1,28 @@
+---
+interface Props {
+  count?: number;
+  href?: string;
+  linkLabel?: string;
+  as?: 'h2' | 'h3';
+}
+
+const { count, href, linkLabel = 'All', as: Tag = 'h2' } = Astro.props;
+---
+
+<div class="flex items-center gap-4">
+  <Tag class="spec shrink-0 text-ink">
+    <slot />
+    {count !== undefined && <span class="ml-1.5 text-ink-dim">{count}</span>}
+  </Tag>
+  <span class="anim-scan h-px flex-1 bg-rule"></span>
+  {
+    href && (
+      <a
+        href={href}
+        class="spec shrink-0 text-ink-dim transition-colors duration-200 hover:text-live"
+      >
+        {linkLabel}
+      </a>
+    )
+  }
+</div>

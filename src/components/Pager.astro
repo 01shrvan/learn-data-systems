@@ -1,0 +1,39 @@
+---
+import type { FlatStep } from '../lib/curriculum';
+
+interface Props {
+  prev: FlatStep | null;
+  next: FlatStep | null;
+}
+
+const { prev, next } = Astro.props;
+
+const cell =
+  'group flex flex-col gap-1.5 border border-rule p-5 transition-colors duration-200 hover:border-live';
+---
+
+{
+  (prev || next) && (
+    <nav class="mt-10 grid gap-4 sm:grid-cols-2" aria-label="Lesson navigation">
+      {prev ? (
+        <a href={prev.href} rel="prev" class={cell}>
+          <span class="spec text-ink-dim">&larr; Previous</span>
+          <span class="text-step--1 font-medium leading-snug transition-colors duration-200 group-hover:text-live">
+            {prev.title}
+          </span>
+        </a>
+      ) : (
+        <span aria-hidden="true" />
+      )}
+
+      {next && (
+        <a href={next.href} rel="next" class={`${cell} sm:text-right`}>
+          <span class="spec text-ink-dim">Next &rarr;</span>
+          <span class="text-step--1 font-medium leading-snug transition-colors duration-200 group-hover:text-live">
+            {next.title}
+          </span>
+        </a>
+      )}
+    </nav>
+  )
+}

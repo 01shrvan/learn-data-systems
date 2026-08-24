@@ -6,9 +6,9 @@ interface Props {
 const { label = 'The idea' } = Astro.props;
 ---
 
-<div class="key-idea">
-  <p class="key-idea__label eyebrow">{label}</p>
-  <div class="key-idea__body">
+<div class="ticked not-prose my-8 border border-rule-strong bg-plate p-6">
+  <p class="spec mb-3 text-live">{label}</p>
+  <div class="space-y-3 text-step-1 leading-snug text-ink [&_em]:text-live">
     <slot />
   </div>
 </div>

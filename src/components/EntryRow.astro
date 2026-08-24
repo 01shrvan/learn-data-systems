@@ -1,0 +1,46 @@
+---
+interface Props {
+  title: string;
+  href: string;
+  /** Left-hand mono stamp: a lesson number, "LAB", a difficulty. */
+  stamp?: string;
+  /** Right-hand mono stamp, usually a duration. */
+  meta?: string;
+  description?: string;
+  /** Progress key, so completed rows get ticked by the shell script. */
+  progressKey?: string;
+  index?: number;
+}
+
+const { title, href, stamp, meta, description, progressKey, index = 0 } = Astro.props;
+---
+
+<a
+  href={href}
+  data-progress-key={progressKey}
+  style={`animation-delay:${70 + index * 40}ms`}
+  class="anim-rise group block border-b border-rule py-4 transition-colors duration-200 hover:bg-plate"
+>
+  <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-2">
+    {stamp && <span class="spec w-stamp shrink-0 text-ink-dim">{stamp}</span>}
+
+    <span class="min-w-0 font-medium tracking-tight transition-colors duration-200 group-hover:text-live group-data-[done]:text-ink-soft">
+      {title}
+    </span>
+
+    <span
+      class="spec ml-auto hidden shrink-0 text-pass opacity-0 transition-opacity group-data-[done]:opacity-100 sm:inline"
+      aria-hidden="true">done</span
+    >
+
+    {meta && <span class="spec shrink-0 text-ink-dim">{meta}</span>}
+  </div>
+
+  {
+    description && (
+      <p class="mt-1.5 max-w-measure px-2 text-step--1 leading-relaxed text-ink-soft sm:pl-[calc(var(--spacing-stamp)+1rem)]">
+        {description}
+      </p>
+    )
+  }
+</a>

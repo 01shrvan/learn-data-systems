@@ -1,0 +1,65 @@
+---
+import { render } from 'astro:content';
+import Course from '../../layouts/Course.astro';
+import PageHead from '../../components/PageHead.astro';
+import Pager from '../../components/Pager.astro';
+import LabRunner from '../../components/lab/LabRunner';
+import { mdxComponents } from '../../components/mdx/registry';
+import { getLabSource } from '../../lib/labSources';
+import {
+  formatDuration,
+  getCurriculum,
+  getNeighbours,
+  moduleHref,
+  progressKey,
+  unprefix,
+} from '../../lib/curriculum';
+
+export async function getStaticPaths() {
+  const { modules } = await getCurriculum();
+  return modules.flatMap((node) =>
+    node.labs.map((lab) => ({
+      params: { lab: unprefix(lab.id) },
+      props: { lab, mod: node.module },
+    })),
+  );
+}
+
+const { lab, mod } = Astro.props;
+const { Content } = await render(lab);
+const { prev, next } = await getNeighbours(lab.id);
+const source = getLabSource(lab.data.code);
+---
+
+<Course title={lab.data.title} description={lab.data.summary} currentId={lab.id} wide>
+  <PageHead
+    title={lab.data.title}
+    summary={lab.data.summary}
+    crumbs={[
+      { label: 'Course', href: '/learn' },
+      { label: mod.data.shortTitle, href: moduleHref(mod) },
+      { label: 'Lab' },
+    ]}
+    meta={[lab.data.difficulty, `${formatDuration(lab.data.minutes)} hands-on`, 'runs in this tab']}
+  />
+
+  <div class="grid items-start gap-8 xl:grid-cols-[21rem_minmax(0,1fr)]">
+    <article
+      class="prose prose-sm max-w-none text-step--1 xl:sticky xl:top-20 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto xl:pr-4"
+    >
+      <Content components={mdxComponents} />
+    </article>
+
+    <div class="min-w-0">
+      <LabRunner
+        client:only="preact"
+        labKey={progressKey('lab', lab.id)}
+        starter={source.starter}
+        tests={source.tests}
+        solution={source.solution}
+      />
+    </div>
+  </div>
+
+  <Pager prev={prev} next={next} />
+</Course>

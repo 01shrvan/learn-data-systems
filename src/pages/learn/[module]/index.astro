@@ -1,0 +1,126 @@
+---
+import { render } from 'astro:content';
+import Course from '../../../layouts/Course.astro';
+import PageHead from '../../../components/PageHead.astro';
+import EntryRow from '../../../components/EntryRow.astro';
+import RuledHeading from '../../../components/RuledHeading.astro';
+import { mdxComponents } from '../../../components/mdx/registry';
+import {
+  formatDuration,
+  getCurriculum,
+  labHref,
+  lessonHref,
+  practiceHref,
+  progressKey,
+  unprefix,
+} from '../../../lib/curriculum';
+
+export async function getStaticPaths() {
+  const { modules } = await getCurriculum();
+  return modules.map((node) => ({
+    params: { module: unprefix(node.module.id) },
+    props: { node },
+  }));
+}
+
+const { node } = Astro.props;
+const { module: mod, lessons, labs, assignments } = node;
+const { Content } = await render(mod);
+const first = lessons[0];
+---
+
+<Course title={mod.data.title} description={mod.data.summary} currentId={mod.id}>
+  <PageHead
+    title={mod.data.title}
+    summary={mod.data.summary}
+    stamp={String(mod.data.order).padStart(2, '0')}
+    crumbs={[{ label: 'Course', href: '/learn' }]}
+    meta={[
+      `${lessons.length} lessons`,
+      `${labs.length} lab${labs.length === 1 ? '' : 's'}`,
+      formatDuration(node.minutes),
+    ]}
+  />
+
+  <section class="ticked mb-10 border border-rule-strong bg-plate p-6">
+    <p class="spec mb-4 text-live">What you will be able to do</p>
+    <ul class="space-y-2.5">
+      {
+        mod.data.outcomes.map((outcome) => (
+          <li class="grid grid-cols-[1.25rem_1fr] gap-2 text-step--1 leading-relaxed text-ink-soft">
+            <span class="text-live" aria-hidden="true">&rarr;</span>
+            <span>{outcome}</span>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <article class="prose max-w-measure">
+    <Content components={mdxComponents} />
+  </article>
+
+  {
+    mod.data.readAlongside && (
+      <p class="mt-8 flex flex-wrap items-baseline gap-3 border-t border-rule pt-5 text-step--1 text-ink-soft">
+        <span class="spec text-ink-dim">Read alongside</span>
+        <span>{mod.data.readAlongside}</span>
+      </p>
+    )
+  }
+
+  <section class="mt-12">
+    <RuledHeading count={lessons.length + labs.length}>In this module</RuledHeading>
+    <div class="mt-5 border-t border-rule">
+      {
+        lessons.map((lesson, index) => (
+          <EntryRow
+            index={index}
+            title={lesson.data.title}
+            href={lessonHref(lesson)}
+            stamp={String(index + 1).padStart(2, '0')}
+            meta={formatDuration(lesson.data.minutes)}
+            description={lesson.data.summary}
+            progressKey={progressKey('lesson', lesson.id)}
+          />
+        ))
+      }
+      {
+        labs.map((lab, index) => (
+          <EntryRow
+            index={lessons.length + index}
+            title={lab.data.title}
+            href={labHref(lab)}
+            stamp="lab"
+            meta={formatDuration(lab.data.minutes)}
+            description={lab.data.summary}
+            progressKey={progressKey('lab', lab.id)}
+          />
+        ))
+      }
+      {
+        assignments.length > 0 && (
+          <EntryRow
+            index={lessons.length + labs.length}
+            title="Practice questions"
+            href={practiceHref(mod)}
+            stamp="practice"
+            meta={`${assignments.length} questions`}
+            description="Written exercises with worked answers, for the questions code cannot ask."
+          />
+        )
+      }
+    </div>
+  </section>
+
+  {
+    first && (
+      <p class="mt-10">
+        <a class="btn btn-live btn-lg" href={lessonHref(first)}>
+          Start module {mod.data.order}
+          <span aria-hidden="true">&rarr;</span>
+        </a>
+      </p>
+    )
+  }
+</Course>

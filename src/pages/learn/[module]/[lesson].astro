@@ -1,0 +1,100 @@
+---
+import { render } from 'astro:content';
+import Course from '../../../layouts/Course.astro';
+import PageHead from '../../../components/PageHead.astro';
+import Pager from '../../../components/Pager.astro';
+import CompleteToggle from '../../../components/CompleteToggle';
+import { mdxComponents } from '../../../components/mdx/registry';
+import {
+  formatDuration,
+  getCurriculum,
+  getNeighbours,
+  moduleHref,
+  progressKey,
+  unprefix,
+} from '../../../lib/curriculum';
+
+export async function getStaticPaths() {
+  const { modules } = await getCurriculum();
+  return modules.flatMap((node) =>
+    node.lessons.map((lesson, index) => ({
+      params: {
+        module: unprefix(node.module.id),
+        // Lesson ids are `<moduleId>/<lessonId>`; only the tail is the param.
+        lesson: unprefix(lesson.id).split('/').pop()!,
+      },
+      props: {
+        lesson,
+        mod: node.module,
+        position: index + 1,
+        of: node.lessons.length,
+      },
+    })),
+  );
+}
+
+const { lesson, mod, position, of } = Astro.props;
+const { Content, headings } = await render(lesson);
+const { prev, next } = await getNeighbours(lesson.id);
+---
+
+<Course
+  title={lesson.data.title}
+  description={lesson.data.summary}
+  currentId={lesson.id}
+  headings={headings}
+>
+  <PageHead
+    title={lesson.data.title}
+    summary={lesson.data.summary}
+    stamp={String(position).padStart(2, '0')}
+    crumbs={[
+      { label: 'Course', href: '/learn' },
+      { label: mod.data.shortTitle, href: moduleHref(mod) },
+    ]}
+    meta={[`Lesson ${position} of ${of}`, `${formatDuration(lesson.data.minutes)} read`]}
+  />
+
+  <section class="mb-10 border-y border-rule py-5">
+    <p class="spec mb-3 text-ink-dim">By the end of this lesson you can</p>
+    <ul class="space-y-2">
+      {
+        lesson.data.objectives.map((objective) => (
+          <li class="grid grid-cols-[1.25rem_1fr] gap-2 text-step--1 leading-relaxed text-ink-soft">
+            <span class="text-live" aria-hidden="true">&rarr;</span>
+            <span>{objective}</span>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <article class="prose max-w-measure">
+    <Content components={mdxComponents} />
+  </article>
+
+  {
+    lesson.data.furtherReading.length > 0 && (
+      <section class="mt-12 border-t border-rule pt-6">
+        <p class="spec text-ink-dim">If you want to go deeper</p>
+        <ul class="mt-4 space-y-2">
+          {lesson.data.furtherReading.map((item) => (
+            <li class="text-step--1">
+              <a href={item.href} rel="noopener noreferrer" target="_blank" class="link">
+                {item.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  <CompleteToggle
+    client:visible
+    progressKey={progressKey('lesson', lesson.id)}
+    nextHref={next?.href}
+  />
+
+  <Pager prev={prev} next={next} />
+</Course>

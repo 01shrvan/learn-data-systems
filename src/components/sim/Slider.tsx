@@ -8,7 +8,7 @@ interface Props {
   step?: number;
   /** Rendered next to the label, e.g. `120 ms`. */
   display: string;
-  /** One line explaining what moving this dial means physically. */
+  /** One line on what moving this dial means physically. */
   note?: string;
   onInput: (value: number) => void;
 }
@@ -24,31 +24,33 @@ export default function Slider({
   note,
   onInput,
 }: Props) {
-  const id = `slider-${label.replace(/\W+/g, '-').toLowerCase()}`;
+  const id = `dial-${label.replace(/\W+/g, '-').toLowerCase()}`;
   const handle = (event: JSX.TargetedEvent<HTMLInputElement>) =>
     onInput(Number(event.currentTarget.value));
 
   return (
-    <div class="slider">
-      <div class="slider__head">
-        <label class="slider__label" for={id}>
+    <div>
+      <div class="mb-2 flex items-baseline justify-between gap-3">
+        <label for={id} class="text-step--1 font-medium text-ink">
           {label}
         </label>
-        <output class="slider__value" for={id}>
+        <output for={id} class="spec whitespace-nowrap text-live">
           {display}
         </output>
       </div>
+
       <input
         id={id}
-        class="slider__input"
         type="range"
         min={min}
         max={max}
         step={step}
         value={value}
         onInput={handle}
+        class="dial w-full"
       />
-      {note && <p class="slider__note">{note}</p>}
+
+      {note && <p class="mt-2 text-[0.75rem] leading-snug text-ink-dim">{note}</p>}
     </div>
   );
 }

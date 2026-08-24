@@ -6,12 +6,17 @@ interface Props {
 const { label = 'Show a worked answer' } = Astro.props;
 ---
 
-<details class="reveal">
-  <summary class="reveal__summary">
-    <span class="reveal__chevron" aria-hidden="true">›</span>
+<details class="group my-6 border border-rule">
+  <summary
+    class="spec flex cursor-pointer list-none items-center gap-2.5 px-4 py-3 text-ink-soft transition-colors duration-200 hover:text-live"
+  >
+    <span
+      class="text-live transition-transform duration-200 group-open:rotate-90"
+      aria-hidden="true">&rsaquo;</span
+    >
     {label}
   </summary>
-  <div class="reveal__body">
+  <div class="space-y-3 border-t border-rule px-4 py-4 text-step--1 leading-relaxed text-ink-soft">
     <slot />
   </div>
 </details>

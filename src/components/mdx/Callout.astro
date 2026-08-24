@@ -18,11 +18,20 @@ const defaults: Record<string, string> = {
   history: 'Why it ended up this way',
   warning: 'This will bite you',
 };
+
+/* Told apart by the colour of the label and the tint of the plate, never by a
+   coloured bar down one edge. */
+const tone: Record<string, string> = {
+  note: 'text-ink-soft',
+  trap: 'text-live',
+  history: 'text-ink-dim',
+  warning: 'text-fail',
+};
 ---
 
-<aside class:list={['callout', `callout--${type}`]}>
-  <p class="callout__title">{title ?? defaults[type]}</p>
-  <div class="callout__body">
+<aside class="not-prose my-6 border border-rule bg-plate p-5">
+  <p class:list={['spec mb-2.5', tone[type]]}>{title ?? defaults[type]}</p>
+  <div class="space-y-3 text-step--1 leading-relaxed text-ink-soft [&_strong]:text-ink">
     <slot />
   </div>
 </aside>

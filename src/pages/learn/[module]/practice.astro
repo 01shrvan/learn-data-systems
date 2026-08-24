@@ -1,0 +1,64 @@
+---
+import { render } from 'astro:content';
+import Course from '../../../layouts/Course.astro';
+import PageHead from '../../../components/PageHead.astro';
+import { mdxComponents } from '../../../components/mdx/registry';
+import { getCurriculum, moduleHref, unprefix } from '../../../lib/curriculum';
+
+export async function getStaticPaths() {
+  const { modules } = await getCurriculum();
+  return modules
+    .filter((node) => node.assignments.length > 0)
+    .map((node) => ({
+      params: { module: unprefix(node.module.id) },
+      props: { node },
+    }));
+}
+
+const { node } = Astro.props;
+const { module: mod, assignments } = node;
+
+// Rendered up front: the page is a single scroll of question then worked
+// answer, rather than one page per question.
+const rendered = await Promise.all(
+  assignments.map(async (entry) => ({ entry, Content: (await render(entry)).Content })),
+);
+---
+
+<Course
+  title={`Practice · ${mod.data.shortTitle}`}
+  description={`Written exercises for ${mod.data.title}.`}
+>
+  <PageHead
+    title="Practice"
+    summary="Questions where the answer is a judgement, not a return value. Try each one properly before opening the worked answer — the gap between your reasoning and the answer is the useful part."
+    crumbs={[
+      { label: 'Course', href: '/learn' },
+      { label: mod.data.shortTitle, href: moduleHref(mod) },
+    ]}
+    meta={[`${assignments.length} questions`]}
+  />
+
+  <ol class="space-y-12">
+    {
+      rendered.map(({ entry, Content }, index) => (
+        <li class="border-t border-rule pt-6">
+          <div class="mb-4 flex items-center gap-4">
+            <span class="plate-no text-step-2 text-rule-strong">
+              {String(index + 1).padStart(2, '0')}
+            </span>
+            <span class="spec border border-rule px-1.5 py-0.5 text-ink-dim">
+              {entry.data.difficulty}
+            </span>
+          </div>
+
+          <h2 class="mb-5 max-w-measure text-step-2">{entry.data.prompt}</h2>
+
+          <div class="prose max-w-measure">
+            <Content components={mdxComponents} />
+          </div>
+        </li>
+      ))
+    }
+  </ol>
+</Course>

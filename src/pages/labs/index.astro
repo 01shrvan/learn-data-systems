@@ -1,0 +1,50 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import EntryRow from '../../components/EntryRow.astro';
+import RuledHeading from '../../components/RuledHeading.astro';
+import { formatDuration, getCurriculum, labHref, progressKey } from '../../lib/curriculum';
+
+const { modules } = await getCurriculum();
+const withLabs = modules.filter((node) => node.labs.length > 0);
+const total = withLabs.reduce((sum, node) => sum + node.labs.length, 0);
+---
+
+<Base
+  title="Labs"
+  description="Implement the real thing — a hash index, an SSTable merge, a binary encoder — in your browser, against tests that run locally."
+  width="deck"
+>
+  <div class="mx-auto w-full max-w-deck px-gutter py-14">
+    <PageHead
+      title="Labs"
+      summary="Reading about a storage engine and building one are different activities. These are the second kind. Your code runs in a sandboxed worker in this tab — nothing is uploaded."
+      meta={[`${total} labs`, 'JavaScript', 'no setup']}
+    />
+
+    <div class="space-y-12">
+      {
+        withLabs.map((node) => (
+          <section>
+            <RuledHeading href={node.href} linkLabel="Module">
+              {String(node.module.data.order).padStart(2, '0')} · {node.module.data.shortTitle}
+            </RuledHeading>
+            <div class="mt-5 border-t border-rule">
+              {node.labs.map((lab, index) => (
+                <EntryRow
+                  index={index}
+                  title={lab.data.title}
+                  href={labHref(lab)}
+                  stamp={lab.data.difficulty}
+                  meta={formatDuration(lab.data.minutes)}
+                  description={lab.data.summary}
+                  progressKey={progressKey('lab', lab.id)}
+                />
+              ))}
+            </div>
+          </section>
+        ))
+      }
+    </div>
+  </div>
+</Base>

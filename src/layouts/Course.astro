@@ -9,49 +9,62 @@ interface Props {
   currentId?: string;
   /** Headings from the rendered MDX, used for the on-this-page rail. */
   headings?: MarkdownHeading[];
-  /** Hide the right-hand rail on pages that are mostly interactive. */
+  /** Drop the right-hand rail on pages that are mostly interactive. */
   wide?: boolean;
 }
 
 const { title, description, currentId, headings = [], wide = false } = Astro.props;
-// Depth 2 is the section level; deeper headings make the rail noisy.
-const outline = headings.filter((h) => h.depth === 2);
+// Depth 2 is the section level; anything deeper makes the rail noisy.
+const outline = headings.filter((heading) => heading.depth === 2);
 ---
 
-<Base title={title} description={description}>
-  <div class:list={['course', wide && 'course--wide']}>
-    <aside class="course__rail">
-      <div class="course__rail-inner">
+<Base title={title} description={description} width="deck">
+  <div class="mx-auto w-full max-w-deck px-gutter">
+    <details class="my-5 border border-rule lg:hidden">
+      <summary class="spec cursor-pointer px-4 py-3 text-ink-soft">Course contents</summary>
+      <div class="border-t border-rule px-4 py-5">
         <Sidebar currentId={currentId} />
       </div>
-    </aside>
+    </details>
 
-    <div class="course__body">
-      <slot />
-    </div>
+    <div
+      class:list={[
+        'grid items-start gap-x-10 gap-y-8 py-10 lg:py-14',
+        wide ? 'lg:grid-cols-[15rem_minmax(0,1fr)]' : 'lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)_12rem]',
+      ]}
+    >
+      <aside class="sticky top-20 hidden max-h-[calc(100dvh-6rem)] overflow-y-auto pr-3 lg:block">
+        <Sidebar currentId={currentId} />
+      </aside>
 
-    {
-      !wide && (
-        <aside class="course__aside">
-          {outline.length > 1 && (
-            <nav class="outline" aria-label="On this page">
-              <p class="outline__heading eyebrow">On this page</p>
-              <ul>
-                {outline.map((heading) => (
-                  <li>
-                    <a href={`#${heading.slug}`}>{heading.text}</a>
+      <div class="min-w-0">
+        <slot />
+      </div>
+
+      {
+        !wide && outline.length > 1 && (
+          <aside class="sticky top-20 hidden xl:block">
+            <nav aria-label="On this page" class="space-y-3">
+              <p class="spec text-ink-dim">On this page</p>
+              <ol class="space-y-2">
+                {outline.map((heading, index) => (
+                  <li class="flex gap-2">
+                    <span class="spec pt-0.5 text-ink-dim">
+                      {String(index + 1).padStart(2, '0')}
+                    </span>
+                    <a
+                      href={`#${heading.slug}`}
+                      class="text-step--1 leading-snug text-ink-soft transition-colors duration-200 hover:text-live"
+                    >
+                      {heading.text}
+                    </a>
                   </li>
                 ))}
-              </ul>
+              </ol>
             </nav>
-          )}
-        </aside>
-      )
-    }
+          </aside>
+        )
+      }
+    </div>
   </div>
-
-  <details class="course__mobile-nav">
-    <summary>Course contents</summary>
-    <Sidebar currentId={currentId} />
-  </details>
 </Base>

@@ -1,0 +1,66 @@
+---
+interface Crumb {
+  label: string;
+  href?: string;
+}
+
+interface Props {
+  title: string;
+  summary?: string;
+  crumbs?: Crumb[];
+  /** Short facts under the title: duration, position, difficulty. */
+  meta?: string[];
+  /** Large plate numeral set beside the title, e.g. "03". */
+  stamp?: string;
+}
+
+const { title, summary, crumbs = [], meta = [], stamp } = Astro.props;
+---
+
+<header class="anim-rise mb-10">
+  {
+    crumbs.length > 0 && (
+      <nav class="spec mb-5 flex flex-wrap items-center gap-x-2 gap-y-1 text-ink-dim" aria-label="Breadcrumb">
+        {crumbs.map((crumb, index) => (
+          <>
+            {index > 0 && <span aria-hidden="true">/</span>}
+            {crumb.href ? (
+              <a href={crumb.href} class="transition-colors duration-200 hover:text-live">
+                {crumb.label}
+              </a>
+            ) : (
+              <span>{crumb.label}</span>
+            )}
+          </>
+        ))}
+      </nav>
+    )
+  }
+
+  <div class="flex items-start gap-5">
+    {
+      stamp && (
+        <span class="plate-no hidden shrink-0 text-plate text-rule-strong sm:block" aria-hidden="true">
+          {stamp}
+        </span>
+      )
+    }
+    <div class="min-w-0">
+      <h1 class="max-w-[22ch] text-step-3">{title}</h1>
+      {summary && <p class="mt-4 max-w-measure text-step-1 leading-snug text-ink-soft">{summary}</p>}
+    </div>
+  </div>
+
+  {
+    meta.length > 0 && (
+      <p class="spec mt-6 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-rule pt-4 text-ink-dim">
+        {meta.map((item, index) => (
+          <>
+            {index > 0 && <span aria-hidden="true">/</span>}
+            <span>{item}</span>
+          </>
+        ))}
+      </p>
+    )
+  }
+</header>

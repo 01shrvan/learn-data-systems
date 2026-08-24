@@ -19,9 +19,9 @@ interface Props {
 /**
  * A single check-your-understanding question.
  *
- * Every choice carries its own explanation, and all of them are revealed after
- * answering. A learner who guessed right for the wrong reason should still
- * find out why the distractor was tempting.
+ * Every choice carries its own explanation and all of them are revealed after
+ * answering. Someone who guessed right for the wrong reason should still find
+ * out why the distractor was tempting.
  */
 export default function Quiz({ id, question, choices, answer }: Props) {
   const [picked, setPicked] = useState<number | null>(null);
@@ -39,47 +39,72 @@ export default function Quiz({ id, question, choices, answer }: Props) {
     saveQuizAnswer(id, index);
   };
 
+  const stateClass = (index: number) => {
+    if (!answered) return 'border-rule bg-plate hover:border-live hover:text-ink';
+    if (index === answer) return 'border-pass bg-plate text-ink';
+    if (index === picked) return 'border-fail bg-plate text-ink';
+    return 'border-rule opacity-55';
+  };
+
+  const markerClass = (index: number) => {
+    if (!answered) return 'border-rule-strong text-ink-dim';
+    if (index === answer) return 'border-pass bg-pass text-stock';
+    if (index === picked) return 'border-fail bg-fail text-stock';
+    return 'border-rule text-ink-dim';
+  };
+
   return (
-    <section class="quiz" data-answered={answered} aria-labelledby={`${id}-q`}>
-      <p class="quiz__eyebrow eyebrow">Check yourself</p>
-      <p class="quiz__question" id={`${id}-q`}>
+    <section class="not-prose my-8 border border-rule-strong p-6" aria-labelledby={`${id}-q`}>
+      <p class="spec text-live">Check yourself</p>
+      <p id={`${id}-q`} class="mt-3 mb-5 text-step-1 leading-snug text-ink">
         {question}
       </p>
 
-      <ul class="quiz__choices" role="list">
-        {choices.map((choice, index) => {
-          const isAnswer = index === answer;
-          const isPicked = index === picked;
-          const state = !answered ? '' : isAnswer ? 'is-correct' : isPicked ? 'is-wrong' : 'is-muted';
-          return (
-            <li key={choice.text}>
-              <button
-                type="button"
-                class={`quiz__choice ${state}`}
-                onClick={() => choose(index)}
-                disabled={answered}
-                aria-pressed={isPicked}
+      <ul class="space-y-2.5">
+        {choices.map((choice, index) => (
+          <li key={choice.text}>
+            <button
+              type="button"
+              onClick={() => choose(index)}
+              disabled={answered}
+              aria-pressed={index === picked}
+              class={`flex w-full items-start gap-3 border p-3 text-left text-step--1 leading-relaxed text-ink-soft transition-colors duration-200 ${stateClass(
+                index,
+              )} ${answered ? 'cursor-default' : ''}`}
+            >
+              <span
+                class={`spec grid size-5 shrink-0 place-items-center border ${markerClass(index)}`}
+                aria-hidden="true"
               >
-                <span class="quiz__marker" aria-hidden="true">
-                  {answered ? (isAnswer ? '✓' : isPicked ? '✕' : '') : String.fromCharCode(65 + index)}
-                </span>
-                <span class="quiz__text">{choice.text}</span>
-              </button>
-              {answered && (
-                <p class="quiz__why">
-                  {choice.why}
-                </p>
-              )}
-            </li>
-          );
-        })}
+                {answered
+                  ? index === answer
+                    ? '✓'
+                    : index === picked
+                      ? '✕'
+                      : ''
+                  : String.fromCharCode(65 + index)}
+              </span>
+              <span>{choice.text}</span>
+            </button>
+
+            {answered && (
+              <p class="mt-1.5 pl-8 text-step--1 leading-relaxed text-ink-dim">{choice.why}</p>
+            )}
+          </li>
+        ))}
       </ul>
 
       {answered && (
-        <p class={`quiz__verdict ${correct ? 'is-correct' : 'is-wrong'}`}>
-          {correct ? 'Correct.' : 'Not quite — read the explanations above.'}
-          <button type="button" class="linkish" onClick={() => setPicked(null)}>
-            Try again
+        <p class="mt-5 flex flex-wrap items-center gap-4 border-t border-rule pt-4">
+          <span class={`spec ${correct ? 'text-pass' : 'text-fail'}`}>
+            {correct ? 'Correct' : 'Not quite — read the explanations'}
+          </span>
+          <button
+            type="button"
+            class="spec text-ink-dim underline decoration-rule-strong underline-offset-4 transition-colors hover:text-ink"
+            onClick={() => setPicked(null)}
+          >
+            try again
           </button>
         </p>
       )}

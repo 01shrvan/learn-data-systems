@@ -5,22 +5,21 @@ interface Props {
   progressKey: string;
   /** Where to send the learner once they mark this done. */
   nextHref?: string;
-  nextLabel?: string;
 }
 
 /**
- * The end-of-lesson control. Marking complete and moving on is one action for
- * a learner, so it is one button here — with an undo affordance once set,
- * because mis-clicks on a progress tracker are annoying to recover from.
+ * The end-of-lesson control. Marking complete and moving on is one action for a
+ * learner, so it is one button — with an undo once set, because a mis-click on
+ * a progress tracker is annoying to recover from.
  */
-export default function CompleteToggle({ progressKey, nextHref, nextLabel }: Props) {
+export default function CompleteToggle({ progressKey, nextHref }: Props) {
   const [done, setDone] = useState(false);
-  const [hydrated, setHydrated] = useState(false);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const sync = () => setDone(isComplete(progressKey));
     sync();
-    setHydrated(true);
+    setReady(true);
     return onProgressChange(sync);
   }, [progressKey]);
 
@@ -30,45 +29,49 @@ export default function CompleteToggle({ progressKey, nextHref, nextLabel }: Pro
   };
 
   return (
-    <div class="finish" data-done={done}>
+    <section
+      class={`ticked mt-12 flex flex-wrap items-center justify-between gap-5 border p-6 ${
+        done ? 'border-pass' : 'border-rule bg-plate'
+      }`}
+    >
       {done ? (
         <>
-          <p class="finish__state">
-            <span class="finish__tick" aria-hidden="true">
-              ✓
-            </span>
-            Marked complete.
-            <button type="button" class="linkish" onClick={() => toggleComplete(progressKey)}>
-              Undo
+          <p class="flex items-center gap-3 text-step--1">
+            <span class="spec border border-pass px-1.5 py-0.5 text-pass">complete</span>
+            <button
+              type="button"
+              class="spec text-ink-dim underline decoration-rule-strong underline-offset-4 transition-colors hover:text-ink"
+              onClick={() => toggleComplete(progressKey)}
+            >
+              undo
             </button>
           </p>
           {nextHref && (
-            <a class="btn btn--primary" href={nextHref}>
-              {nextLabel ?? 'Next'} →
+            <a class="btn btn-live" href={nextHref}>
+              Next
+              <span aria-hidden="true">&rarr;</span>
             </a>
           )}
         </>
       ) : (
         <>
-          <p class="finish__prompt">Finished this one?</p>
-          <div class="finish__actions">
-            <button
-              type="button"
-              class="btn btn--primary"
-              onClick={markAndGo}
-              disabled={!hydrated}
-            >
-              {nextHref ? `Complete and continue` : 'Mark complete'}
-              {nextHref ? ' →' : ''}
+          <p class="text-step--1 text-ink-soft">Finished this one?</p>
+          <div class="flex flex-wrap items-center gap-4">
+            <button type="button" class="btn btn-live" onClick={markAndGo} disabled={!ready}>
+              {nextHref ? 'Complete and continue' : 'Mark complete'}
+              {nextHref && <span aria-hidden="true">&rarr;</span>}
             </button>
             {nextHref && (
-              <a class="linkish" href={nextHref}>
-                Skip for now
+              <a
+                class="spec text-ink-dim underline decoration-rule-strong underline-offset-4 transition-colors hover:text-ink"
+                href={nextHref}
+              >
+                skip for now
               </a>
             )}
           </div>
         </>
       )}
-    </div>
+    </section>
   );
 }

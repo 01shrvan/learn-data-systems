@@ -1,0 +1,179 @@
+---
+import Base from '../layouts/Base.astro';
+import ContinueCta from '../components/ContinueCta';
+import PercentileSim from '../components/sim/PercentileSim';
+import RuledHeading from '../components/RuledHeading.astro';
+import { formatDuration, getCurriculum, progressKey } from '../lib/curriculum';
+
+const { modules, steps, totalMinutes } = await getCurriculum();
+const ctaSteps = steps.map((step) => ({
+  key: progressKey(step.kind, step.id),
+  title: step.title,
+  href: step.href,
+}));
+const startHref = steps[0]?.href ?? '/learn';
+const labCount = modules.reduce((sum, node) => sum + node.labs.length, 0);
+
+const stats = [
+  { label: 'Modules', value: String(modules.length) },
+  { label: 'Labs you write', value: String(labCount) },
+  { label: 'Total', value: formatDuration(totalMinutes) },
+  { label: 'Accounts', value: 'none' },
+];
+
+const pillars = [
+  {
+    no: '01',
+    title: 'Read a short lesson',
+    body: 'Sequenced, not encyclopaedic. Each one opens by telling you what you will be able to do afterwards, and closes with a question that catches you if you skimmed.',
+  },
+  {
+    no: '02',
+    title: 'Turn the dials',
+    body: 'Tail latency, write amplification, schema compatibility. When a trade-off has a shape, you get a working model of it instead of a paragraph describing the shape.',
+  },
+  {
+    no: '03',
+    title: 'Write the real thing',
+    body: 'A hash index. An SSTable merge. A binary encoder that survives a rolling upgrade. In an editor on the page, against tests that run in your browser.',
+  },
+  {
+    no: '04',
+    title: 'Argue with yourself',
+    body: 'Practice questions where the answer is a judgement call, each with a worked response that shows the reasoning rather than just the verdict.',
+  },
+];
+---
+
+<Base
+  title="Learn Data Systems"
+  bareTitle
+  description="An original, hands-on course on how data systems actually work — lessons, interactive simulators, and labs you write in the browser."
+  width="deck"
+>
+  <section class="gridded border-b border-rule">
+    <div class="mx-auto w-full max-w-deck px-gutter py-20 lg:py-28">
+      <p class="spec anim-rise text-live">A hands-on course</p>
+
+      <h1 class="anim-rise mt-6 max-w-[16ch] text-plate" style="animation-delay:80ms">
+        Everything above the database is easy.
+        <span class="block text-ink-dim">This is the hard part.</span>
+      </h1>
+
+      <p
+        class="anim-rise mt-8 max-w-measure text-step-1 leading-relaxed text-ink-soft"
+        style="animation-delay:160ms"
+      >
+        Indexes, replication lag, a schema change that breaks a deploy at 3am — the parts of
+        software that stop being intuitive the moment your data outgrows one machine. You will not
+        read about them here. You will build them, break them, and watch the numbers move.
+      </p>
+
+      <div class="anim-rise mt-10 flex flex-wrap items-center gap-6" style="animation-delay:240ms">
+        <ContinueCta client:load steps={ctaSteps} startHref={startHref} />
+        <a
+          href="/learn"
+          class="spec text-ink-dim underline decoration-rule-strong underline-offset-4 transition-colors hover:text-live"
+        >
+          see the syllabus
+        </a>
+      </div>
+
+      <dl class="anim-rise mt-16 grid max-w-3xl grid-cols-2 gap-px border border-rule bg-rule sm:grid-cols-4" style="animation-delay:320ms">
+        {
+          stats.map((stat) => (
+            <div class="bg-stock p-4">
+              <dt class="spec text-ink-dim">{stat.label}</dt>
+              <dd class="plate-no mt-2 text-step-2 text-ink">{stat.value}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </div>
+  </section>
+
+  <section class="border-b border-rule">
+    <div class="mx-auto w-full max-w-deck px-gutter py-16">
+      <RuledHeading>Some things are faster to feel than to read</RuledHeading>
+      <p class="mt-5 max-w-measure text-ink-soft">
+        Here is one, from the first module. Everyone knows &ldquo;don&rsquo;t use averages for
+        latency.&rdquo; Drag the stall rate up and watch <em class="text-ink">why</em> — then raise
+        the calls-per-page and watch a rare problem become the common case.
+      </p>
+      <PercentileSim client:visible />
+    </div>
+  </section>
+
+  <section class="border-b border-rule">
+    <div class="mx-auto w-full max-w-deck px-gutter py-16">
+      <RuledHeading>How it works</RuledHeading>
+      <div class="mt-8 grid gap-px border border-rule bg-rule sm:grid-cols-2 lg:grid-cols-4">
+        {
+          pillars.map((pillar) => (
+            <article class="bg-stock p-6">
+              <span class="plate-no text-step-2 text-rule-strong">{pillar.no}</span>
+              <h3 class="mt-4 text-step-1">{pillar.title}</h3>
+              <p class="mt-3 text-step--1 leading-relaxed text-ink-soft">{pillar.body}</p>
+            </article>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="border-b border-rule">
+    <div class="mx-auto w-full max-w-deck px-gutter py-16">
+      <RuledHeading count={modules.length} href="/learn" linkLabel="Syllabus">
+        The modules
+      </RuledHeading>
+
+      <ol class="mt-8 border-t border-rule">
+        {
+          modules.map((node) => (
+            <li>
+              <a
+                href={node.href}
+                class="group flex flex-wrap items-baseline gap-x-6 gap-y-2 border-b border-rule px-2 py-6 transition-colors duration-200 hover:bg-plate"
+              >
+                <span class="plate-no w-14 shrink-0 text-step-2 text-rule-strong transition-colors duration-200 group-hover:text-live">
+                  {String(node.module.data.order).padStart(2, '0')}
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block text-step-1 font-medium tracking-tight transition-colors duration-200 group-hover:text-live">
+                    {node.module.data.title}
+                  </span>
+                  <span class="mt-2 block max-w-measure text-step--1 leading-relaxed text-ink-soft">
+                    {node.module.data.summary}
+                  </span>
+                </span>
+                <span class="spec shrink-0 text-ink-dim">
+                  {node.lessons.length} lessons / {formatDuration(node.minutes)}
+                </span>
+              </a>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </section>
+
+  <section>
+    <div class="mx-auto w-full max-w-deck px-gutter py-16">
+      <RuledHeading>What this is, and what it isn&rsquo;t</RuledHeading>
+      <div class="mt-6 max-w-measure space-y-4 text-ink-soft">
+        <p>
+          This course covers similar ground to Martin Kleppmann&rsquo;s
+          <em class="text-ink">Designing Data-Intensive Applications</em>, and every module names
+          the chapters to read alongside it. It is not a summary of that book, and it reproduces
+          none of its text — the prose, diagrams, exercises and code here are original. Buy the
+          book. It is the best thing written on this subject, and this course is better with it
+          than without it.
+        </p>
+        <p>
+          Everything runs in your browser. No accounts, no tracking, no server holding your
+          progress — which also means your progress lives in this browser only.
+        </p>
+      </div>
+    </div>
+  </section>
+</Base>

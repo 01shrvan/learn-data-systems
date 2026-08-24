@@ -6,12 +6,16 @@ interface Props {
   keys: string[];
 }
 
+const SEGMENTS = 12;
+
 /**
- * Course-wide completion, shown in the header.
+ * Course-wide completion in the header, drawn as a segmented bar rather than a
+ * ring — it reads as an instrument gauge, which is the register the rest of the
+ * site is in.
  *
- * Renders nothing until the learner has actually started: an empty progress
- * ring on a first visit is noise, and it would also flash on every page load
- * before localStorage is read.
+ * Renders nothing until the learner has actually started: an empty gauge on a
+ * first visit is noise, and it would flash on every load before localStorage is
+ * read.
  */
 export default function GlobalProgress({ keys }: Props) {
   const [ratio, setRatio] = useState<number | null>(null);
@@ -25,26 +29,23 @@ export default function GlobalProgress({ keys }: Props) {
   if (ratio === null || ratio === 0) return null;
 
   const percent = Math.round(ratio * 100);
-  const circumference = 2 * Math.PI * 7;
+  const lit = Math.round(ratio * SEGMENTS);
 
   return (
-    <a class="global-progress" href="/learn" title={`${percent}% of the course complete`}>
-      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-        <circle cx="9" cy="9" r="7" fill="none" stroke="var(--hairline-strong)" stroke-width="2" />
-        <circle
-          cx="9"
-          cy="9"
-          r="7"
-          fill="none"
-          stroke="var(--accent)"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-dasharray={circumference}
-          stroke-dashoffset={circumference * (1 - ratio)}
-          transform="rotate(-90 9 9)"
-        />
-      </svg>
-      <span>{percent}%</span>
+    <a
+      href="/learn"
+      class="hidden items-center gap-2 sm:flex"
+      title={`${percent}% of the course complete`}
+    >
+      <span class="flex gap-px" aria-hidden="true">
+        {Array.from({ length: SEGMENTS }, (_, index) => (
+          <span
+            key={index}
+            class={`h-3 w-0.5 ${index < lit ? 'bg-live' : 'bg-rule-strong'}`}
+          />
+        ))}
+      </span>
+      <span class="spec text-ink-dim">{percent}%</span>
     </a>
   );
 }

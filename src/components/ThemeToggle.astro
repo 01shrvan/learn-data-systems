@@ -1,0 +1,37 @@
+---
+/**
+ * Light is the default because the course is mostly long-form reading. The
+ * label is a mono stamp rather than an icon — it matches the metadata voice
+ * used everywhere else, and it says which mode you are in, not which one you
+ * would switch to.
+ */
+---
+
+<button
+  type="button"
+  data-theme-toggle
+  class="spec shrink-0 border border-rule px-1.5 py-0.5 text-ink-dim transition-colors duration-200 hover:border-live hover:text-live"
+  aria-label="Switch between light and dark"
+>
+  <span class="dark:hidden">LT</span>
+  <span class="hidden dark:inline">DK</span>
+</button>
+
+<script>
+  document.addEventListener('click', (event) => {
+    const target = event.target as HTMLElement | null;
+    if (!target?.closest('[data-theme-toggle]')) return;
+
+    const root = document.documentElement;
+    const next = root.classList.contains('light') ? 'dark' : 'light';
+
+    root.classList.toggle('light', next === 'light');
+    root.classList.toggle('dark', next === 'dark');
+
+    try {
+      localStorage.setItem('theme', next);
+    } catch {
+      /* storage blocked; the switch still applies for this page view */
+    }
+  });
+</script>
