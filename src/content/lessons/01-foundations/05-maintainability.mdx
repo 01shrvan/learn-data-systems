@@ -1,0 +1,155 @@
+---
+title: Maintainability Is a Testable Claim
+module: 01-foundations
+order: 5
+summary: Most of what a system costs is spent after it is built. Operability, simplicity and evolvability are the three things that decide how much.
+minutes: 9
+objectives:
+  - Break maintainability into three properties that can each be checked
+  - Tell essential complexity apart from accidental complexity in a real codebase
+  - Name concrete affordances that make a system operable rather than merely running
+furtherReading:
+  - label: "Fred Brooks — No Silver Bullet (essence and accident in software engineering)"
+    href: https://www.cs.unc.edu/techreports/86-020.pdf
+  - label: "Google SRE Book — Monitoring Distributed Systems"
+    href: https://sre.google/sre-book/monitoring-distributed-systems/
+---
+
+import Quiz from '../../../components/mdx/Quiz';
+
+The bulk of a system's cost is not in writing it. It is in the years afterwards:
+keeping it running, understanding it well enough to change it, and adapting it
+to things nobody anticipated.
+
+"Maintainable" on its own is a compliment, not a property. Split into three, it
+becomes something you can actually check.
+
+## Operability: can the people on call succeed?
+
+Good operations can keep bad software running. The reverse — good software
+surviving bad operations — is much rarer.
+
+Operability is the set of affordances that let the humans responsible for a
+system do their job, and it is mostly unglamorous:
+
+- **Visibility into runtime behaviour.** Not just "is the process up" but what
+  it is doing: queue depths, error rates by endpoint, saturation of the thing
+  that saturates first.
+- **Support for automation.** Anything done more than twice at 3am should be a
+  command, not a checklist.
+- **No dependence on individual machines.** If a specific host's death requires
+  a specific person's memory, the system is not operable — it is a hostage
+  situation.
+- **Documentation that matches reality**, especially an operational model: what
+  it does when healthy, what the failure modes look like, and what to do about
+  each.
+- **Predictable behaviour, and good defaults** — with the ability to override
+  them when the situation is not the predicted one.
+- **Self-healing where possible, manual control where necessary.** An automated
+  failover that cannot be stopped by a human who understands the situation is a
+  liability during an incident it was not designed for.
+
+<Callout type="trap" title="Dashboards are not observability">
+A screen of graphs answers questions you thought of in advance. Real incidents
+are made of questions you did not think of — "is this one customer, one region,
+or one deploy?" The test is not how many dashboards exist; it is whether you
+can ask a new question about production at 3am and get an answer in minutes.
+</Callout>
+
+## Simplicity: whose complexity is it?
+
+Every non-trivial system is complex. The useful distinction is where the
+complexity comes from.
+
+<KeyIdea>
+**Essential complexity** is inherent in the problem: tax rules really are that
+convoluted; distributed consensus really is that hard. **Accidental complexity**
+is complexity you introduced that the problem did not require. Only the second
+kind can be removed, and it is usually the larger share.
+</KeyIdea>
+
+Accidental complexity has recognisable symptoms: tangled dependencies where
+everything imports everything, inconsistent naming for the same concept, special
+cases bolted on to work around a bad abstraction, and state whose ownership
+nobody can state clearly.
+
+The main tool against it is **abstraction** — but abstraction earns its keep
+only when it actually hides something. A good abstraction lets you use a
+component without reading its internals, and lets you change those internals
+without breaking anyone. An abstraction that requires you to understand its
+implementation to use it correctly has added a layer and removed nothing.
+
+<Callout type="note" title="A quick test">
+Can a new colleague use this module correctly from its interface alone? Can you
+change how it works internally without touching a single caller? Two yeses and
+it is a real abstraction. A no on either and it is a layer of indirection
+wearing an abstraction's clothes.
+</Callout>
+
+## Evolvability: how expensive is the change you have not thought of yet?
+
+Requirements change. The measure of evolvability is how much a change costs
+relative to how big it *sounds*.
+
+The reliable sign of trouble is when a small-sounding change touches many
+places. "Add a middle name field" should not require edits in nineteen files —
+and when it does, the cause is almost always the same: one concept represented
+in nineteen slightly different ways, with no single owner.
+
+Evolvability is mostly downstream of simplicity, which is why the two are hard
+to argue about separately. A simple system is one you can hold in your head;
+a system you can hold in your head is one you can safely change.
+
+<Callout type="history">
+This is the honest case for schemas and types on data that crosses a boundary.
+Not that they catch bugs at compile time — they do, marginally — but that they
+create one place where a concept is defined, so changing it is a single edit
+followed by a list of everywhere that must be updated. That list, produced by a
+tool rather than by memory, is most of what makes evolution survivable. Module
+4 is about exactly this problem for data that outlives the code.
+</Callout>
+
+## Making the claim checkable
+
+If someone says a system is maintainable, the follow-up questions are:
+
+1. **Operability.** When it broke last, how long until someone knew? How long
+   until they knew *why*? Was the runbook right?
+2. **Simplicity.** How long until a new joiner shipped something to production?
+   What did they get wrong, and was it their fault or the system's?
+3. **Evolvability.** Name the last small-sounding change. How many files? How
+   long? Did it break something unrelated?
+
+These have answers. "It's pretty clean" does not.
+
+<Quiz
+  client:visible
+  id="m1l5-complexity"
+  question="A service has 14 payment-provider integrations behind one interface. Each provider genuinely has different auth, retry semantics and settlement timing. A new engineer needs two weeks to add the fifteenth. What is the most defensible reading?"
+  choices={[
+    {
+      text: "Pure accidental complexity — 14 integrations for one job means the abstraction failed.",
+      why: "Too quick. Providers really do differ in auth, retries and settlement; that variety is in the problem, not invented by the code. Some of this complexity cannot be deleted."
+    },
+    {
+      text: "Pure essential complexity — payment providers differ, so two weeks is the cost of business.",
+      why: "Also too quick, and it excuses whatever the interface is doing badly. Essential complexity explains why there are 14 adapters; it does not explain why the 15th takes two weeks."
+    },
+    {
+      text: "Essential in the provider differences, accidental in whatever makes the 15th cost two weeks.",
+      why: "Correct. Split the two: variation across providers is essential, but if adding one means touching reconciliation, the ledger and three call sites, that is a leaky abstraction — accidental, and removable."
+    },
+    {
+      text: "It is unanswerable without knowing the engineer's experience level.",
+      why: "Onboarding time is a real variable, but a system where a well-understood, repeated task takes two weeks is telling you something about the system. Blaming the newcomer ends the investigation one step early."
+    }
+  ]}
+  answer={2}
+/>
+
+## What to take away
+
+Maintainability decomposes into three properties with observable consequences.
+Operability is about the humans on call. Simplicity is about which complexity
+you chose. Evolvability is what the first two buy you when the requirements
+change — which they will, which is where the rest of this course lives.

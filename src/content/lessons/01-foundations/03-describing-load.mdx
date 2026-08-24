@@ -1,0 +1,156 @@
+---
+title: Describing Load Without Lying
+module: 01-foundations
+order: 3
+summary: "\"It needs to scale\" is not a requirement. A load parameter is: a number that, if it doubled, would force you to change the design."
+minutes: 9
+objectives:
+  - Pick load parameters for a system that describe what actually strains it
+  - Explain why an average rate can hide the number that breaks you
+  - Identify the load parameter that made a famous scaling problem hard
+furtherReading:
+  - label: "Twitter engineering — the timeline fanout problem, described by its architects"
+    href: https://blog.twitter.com/engineering/en_us/topics/infrastructure/2017/the-infrastructure-behind-twitter-scale
+---
+
+import Quiz from '../../../components/mdx/Quiz';
+
+Before you can say whether a system scales, you have to say what is growing.
+That sounds obvious, and it is routinely skipped, which is why so many
+architecture discussions consist of two people confidently disagreeing about
+different systems.
+
+<KeyIdea>
+A **load parameter** is a number describing the pressure on your system. The
+test of a good one: if it doubled and everything else stayed the same, would you
+have to change the design? If not, you have picked the wrong number.
+</KeyIdea>
+
+Requests per second. Reads per write. Active users. Rows in the table everyone
+joins against. Cache hit rate. Which of these matters depends entirely on the
+system, and picking wrong sends you optimising something that was never the
+problem.
+
+## The example worth internalising
+
+Consider a social feed. Two operations:
+
+- **Post a message.** Perhaps 5,000 per second at peak.
+- **Read your home timeline** — the merged, time-ordered posts of everyone you
+  follow. Perhaps 300,000 per second.
+
+There are two obvious designs.
+
+**Design A: do the work on read.** Store posts in a table. When someone opens
+their timeline, look up who they follow, fetch those people's recent posts,
+merge, sort, return.
+
+```sql
+SELECT p.* FROM posts p
+  JOIN follows f ON f.followee_id = p.author_id
+ WHERE f.follower_id = :me
+ ORDER BY p.created_at DESC
+ LIMIT 50
+```
+
+Writes are trivial — one insert. Reads do all the work, and there are sixty
+times more of them.
+
+**Design B: do the work on write.** Keep a materialised timeline per user, like
+a mailbox. When someone posts, push that post into the timeline of every
+follower. Reading is then a single sequential read of an already-prepared list.
+
+Reads become trivial. Writes become expensive — and here is the point:
+
+<KeyIdea label="The real load parameter">
+Neither posts-per-second nor reads-per-second is the number that decides this.
+The parameter that governs the cost of Design B is the **distribution of
+follower counts** — specifically, how heavy its tail is.
+</KeyIdea>
+
+An average user with 200 followers costs 200 writes per post. Fine. A celebrity
+with 30 million followers costs 30 million writes for one post, and they are
+posting during a live event, along with fifty other celebrities.
+
+The average follower count tells you almost nothing. The *tail* of the
+distribution is the entire engineering problem.
+
+<Callout type="note" title="What real systems actually do">
+They cheat, deliberately: fan out on write for ordinary accounts, and fan out on
+read for the small number of accounts with enormous followings. Timelines are
+assembled by merging a mostly-prepared list with a live query for the few
+celebrities you follow. The hybrid is more complex than either pure design, and
+it is the correct answer, because the load parameter is bimodal and no single
+strategy fits both modes.
+</Callout>
+
+## Averages hide the number that hurts
+
+The follower story generalises. When you describe load with a single average,
+you are asserting that the distribution is boring. It usually isn't.
+
+- **"Average 500 requests per second."** If those arrive in a 5-second burst at
+  the top of every minute, your real peak is 6,000/s and your capacity plan is
+  wrong by an order of magnitude.
+- **"Average 40 rows per query."** If one customer has 400,000 rows and the
+  query is unpaginated, you have a time bomb with a customer's name on it.
+- **"Average cache hit rate 95%."** If misses cluster — a deploy, an eviction
+  storm, a cold shard — then during that minute the hit rate is 0% and the
+  database receives 20× its normal traffic.
+
+<Callout type="trap" title="Averages are for reporting, not for capacity">
+Systems fail at their peaks, not at their means. Any load parameter you plan
+against should be stated at a percentile you care about, or as an explicit
+worst case — not as an average.
+</Callout>
+
+## Doing this for your own system
+
+The practical exercise takes ten minutes and is worth doing honestly:
+
+1. **List the operations.** What can the system be asked to do? Keep it to the
+   handful that matter.
+2. **For each, ask what makes one call expensive.** Not "how many calls" — what
+   makes an individual one hard. Number of rows touched? Fan-out? Payload size?
+3. **Find the distribution, not the average.** For each of those quantities, what
+   does the p99 look like? Who is the biggest customer, and what happens when
+   they do the normal thing?
+4. **Ask the doubling question.** For each candidate parameter: if this doubled,
+   what breaks first? If the answer is "nothing, we'd add a machine," it is not
+   your bottleneck.
+
+The output is one or two numbers you can put in a document and argue about
+concretely — which is the whole point, because "it needs to scale" cannot be
+argued about at all.
+
+<Quiz
+  client:visible
+  id="m1l3-load-param"
+  question="A B2B analytics product serves 400 customers. Traffic is steady. One customer has 60% of all the rows in the system, and every dashboard query filters by customer. Which is the most useful load parameter?"
+  choices={[
+    {
+      text: "Total requests per second across all customers.",
+      why: "Steady, modest, and identical whether your largest tenant holds 1% or 60% of the data. It would not change your design if it doubled — you would add a server."
+    },
+    {
+      text: "Number of customers on the platform.",
+      why: "A reasonable business metric and a poor load parameter here. Adding 400 more small customers changes far less than the one large one already does."
+    },
+    {
+      text: "Rows scanned per query for the largest tenant.",
+      why: "Correct. The design pressure comes from one tenant's data volume inside a per-tenant query. Doubling it forces real change — partitioning, pre-aggregation, or moving that tenant to its own shard — which is exactly the doubling test."
+    },
+    {
+      text: "Average rows per query across all customers.",
+      why: "The average is dominated by the 399 small tenants and hides the one that will actually time out. This is the averaging trap the lesson warns about."
+    }
+  ]}
+  answer={2}
+/>
+
+## What to take away
+
+Load is not one number and it is rarely an average. Find the quantity whose
+doubling would force a redesign, look at its distribution rather than its mean,
+and write it down. The next lesson does the same for the other half of the
+sentence: what "performance" means once load is defined.

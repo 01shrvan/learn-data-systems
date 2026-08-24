@@ -1,0 +1,47 @@
+---
+title: Write an SLO you would defend
+module: 01-foundations
+order: 1
+prompt: A product manager asks for "sub-second page loads." Turn that into an SLO an engineer could be held to, and explain what each clause is doing.
+difficulty: core
+topics: [percentiles, slo, measurement]
+---
+
+The request is unfalsifiable as stated. Sub-second for whom, measured where,
+over what period, and for which pages? Write the version you would put in a
+document, then justify every part of it.
+
+<Reveal>
+
+A defensible version:
+
+> **99% of `GET /orders` responses complete within 800ms**, measured at the edge
+> load balancer, over a rolling 28-day window, excluding requests that return
+> 4xx.
+
+Clause by clause:
+
+- **99%, not "all".** An absolute guarantee has no error budget, so any single
+  slow request is a breach and the objective becomes something everyone agrees
+  to ignore. A percentile makes the target survivable and therefore real.
+- **800ms, not one second.** The stated goal is the *user's* experience, which
+  includes their network and render time. Budgeting the whole second at the
+  server leaves nothing for the parts you do not control.
+- **`GET /orders`, not "page loads".** Different endpoints have genuinely
+  different costs. One number across all of them will be dominated by whichever
+  is busiest and will say nothing useful about any of them.
+- **At the edge load balancer.** Names where the clock starts and stops. Server
+  timings exclude your own queueing, which is exactly the part that degrades
+  first under load.
+- **Rolling 28 days.** Long enough that one bad afternoon does not condemn the
+  quarter, short enough that a bad month cannot hide behind a good one. Rolling
+  rather than calendar avoids the reset that makes the first of the month a
+  free-for-all.
+- **Excluding 4xx.** A client sending malformed requests should not consume your
+  reliability budget. Note this cuts both ways: excluding 5xx would let you meet
+  the SLO by failing fast, so those stay in.
+
+A weaker but still acceptable answer names a percentile, a threshold, and a
+measurement point. An answer without all three cannot be checked.
+
+</Reveal>

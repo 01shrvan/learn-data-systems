@@ -290,8 +290,7 @@ export default function LabRunner({ labKey, starter, tests, solution }: Props) {
               console output ({logs.length})
             </summary>
             <pre class="mt-2 max-h-56 overflow-y-auto whitespace-pre-wrap bg-plate p-3 font-mono text-[0.8rem] leading-relaxed text-ink-soft">
-              {logs.join('
-')}
+              {logs.join(String.fromCharCode(10))}
             </pre>
           </details>
         )}

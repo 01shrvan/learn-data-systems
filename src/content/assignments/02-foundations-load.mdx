@@ -1,0 +1,41 @@
+---
+title: Find the load parameter
+module: 01-foundations
+order: 2
+prompt: A team-chat product stores messages in channels. Reads dominate writes 40:1. Which load parameter would you plan against, and what would you need to measure to be sure?
+difficulty: core
+topics: [load, distributions]
+---
+
+Name the number whose doubling would force a design change, and say what you
+would measure to confirm it is the right one.
+
+<Reveal>
+
+The tempting answer is the read:write ratio, and it is the wrong one. 40:1 tells
+you reads matter more than writes; it does not tell you what makes any single
+read expensive.
+
+The parameter that actually governs the design is **the number of members in the
+largest channels**, together with **message volume in those channels**, because
+those two decide the cost of the fan-out on every message.
+
+- A 12-person channel is cheap under any design.
+- A 30,000-person company-wide announcement channel is a different system: one
+  message means 30,000 unread counters to update, 30,000 potential push
+  notifications, and 30,000 clients holding a live connection that must be told.
+
+To confirm it, measure the **distribution** of channel membership, not the mean:
+p50, p99, and the maximum. Then measure messages per second in the top ten
+channels specifically. If the top of that distribution is far from the middle,
+the design has to be bimodal — cheap fan-out for ordinary channels, something
+else for the large ones — exactly as social feeds do for celebrity accounts.
+
+A secondary parameter worth naming: **concurrent connections per channel**,
+since live delivery cost scales with connected members rather than total
+members.
+
+The answer to reject is any single average. "The average channel has 23 members"
+is true and useless: it describes none of the channels that will break you.
+
+</Reveal>

@@ -1,0 +1,180 @@
+---
+title: The Mean Is Not a Typical Request
+module: 01-foundations
+order: 4
+summary: Response time is a distribution, not a number. Once you see that, tail latency stops being a nerdy detail and becomes the thing your users actually experience.
+minutes: 12
+objectives:
+  - Explain why the arithmetic mean is a poor summary of response time
+  - Read p50, p95, p99 and p99.9 and say who each one describes
+  - Predict how tail latency amplifies when a page makes several backend calls
+  - Spot head-of-line blocking and coordinated omission in a benchmark
+furtherReading:
+  - label: "Gil Tene — How NOT to Measure Latency (on coordinated omission)"
+    href: https://www.infoq.com/presentations/latency-response-time/
+  - label: "Google SRE Workbook — Implementing SLOs"
+    href: https://sre.google/workbook/implementing-slos/
+---
+
+import Quiz from '../../../components/mdx/Quiz';
+import PercentileSim from '../../../components/sim/PercentileSim';
+
+Ask a team how fast their service is and you will usually get one number.
+Whatever that number is, it is hiding something.
+
+Response time is not a value. It is a **distribution** — you sent a million
+requests and got a million different answers, and the shape of that spread is
+where all the interesting behaviour lives.
+
+## Why the average lies
+
+Response-time distributions are right-skewed. There is a floor — nothing can be
+faster than the work actually required — and no ceiling. Most requests cluster
+near the floor; a few wander off to the right, sometimes very far.
+
+The arithmetic mean is sensitive to those wanderers. Add one 30-second request
+to a thousand 100ms requests and the mean moves by 30ms — a 30% jump — while
+absolutely nothing changed for the 1,000 users who were served normally.
+
+<KeyIdea>
+The mean answers a question nobody asked: *if I added up all the waiting and
+divided it among everyone, how long would each person wait?* No user
+experiences the mean. Percentiles answer the question people actually have:
+*how long did the unlucky ones wait?*
+</KeyIdea>
+
+Sort your requests slowest-last and take the value at a position:
+
+- **p50** — the median. Half of requests were faster. This is your *typical*
+  request, which is what people wrongly expect the mean to be.
+- **p95** — 1 in 20 requests was slower.
+- **p99** — 1 in 100 was slower.
+- **p99.9** — 1 in 1,000 was slower.
+
+## Feel it
+
+Drag the dials. Watch what the stall rate does to the mean while the median
+barely moves — and note the percentage of requests that finish *faster* than the
+mean.
+
+<PercentileSim client:visible />
+
+Then raise **calls per page**. That readout is the most important thing in this
+lesson.
+
+## The tail becomes the head
+
+Here is the part that surprises people. Suppose a service's slowest 1% of
+requests are painfully slow. Only 1% of users are affected — that seems
+tolerable.
+
+Now suppose loading one page requires the frontend to call that service
+**six times** (a user record, their permissions, their notifications, a feature
+flag, a recommendation, an audit write). The page is not done until the slowest
+call is done.
+
+The chance that *all six* land in the fast 99% is `0.99⁶ ≈ 0.941`. So about
+**5.9%** of page loads touch the slow tail — six times worse than the per-call
+figure suggests. At 40 calls it is 33%.
+
+<KeyIdea label="Tail latency amplification">
+Fan-out turns a rare event into a common one. The more services a request
+touches, the more the *tail* of each dependency governs the *typical*
+experience of the whole.
+</KeyIdea>
+
+This is why teams that fan out heavily obsess over p99 and p99.9 in a way that
+looks pathological until you do this arithmetic. It is also an argument against
+gratuitous service decomposition: each hop you add multiplies your exposure to
+everybody else's bad days.
+
+<Callout type="note" title="And it is your best customers">
+The slowest requests are frequently the ones with the most data — the account
+with the longest order history, the most collaborators, the biggest export. Your
+p99 is disproportionately populated by your most engaged users. Optimising it is
+not a rounding error; it is customer retention.
+</Callout>
+
+## Two ways benchmarks lie to you
+
+### Head-of-line blocking
+
+A server handles a limited number of requests at once. If a few slow requests
+occupy those slots, everything queued behind them waits — even requests that
+would have been instant.
+
+The consequence: **the client's measured time includes queueing**, and a few
+genuinely slow operations inflate the measured latency of many fast ones. This
+is also why you must measure on the client side. A server that reports "I
+processed this in 4ms" is not lying, it is answering a narrower question than
+the one the user has.
+
+### Coordinated omission
+
+The subtler one, and it is everywhere.
+
+A naive load generator sends a request, waits for the response, then sends the
+next. When the system stalls for two seconds, the generator *also* stops
+sending — so the requests that would have been sent during the stall, and would
+have recorded terrible times, are never sent at all.
+
+The system's worst moment is precisely the moment your measurement politely
+declines to take samples.
+
+<Callout type="warning" title="What this does to your numbers">
+Coordinated omission does not shave a little off the tail; it can make a p99.9
+look an order of magnitude better than reality. A load tester must send requests
+on a fixed schedule regardless of whether earlier ones have returned, and must
+count the time a request *should* have been sent as part of its latency.
+</Callout>
+
+## Turning this into something you can hold people to
+
+Percentiles are how a service-level objective becomes checkable:
+
+> 99% of `GET /api/orders` requests complete in under 300ms, measured at the
+> load balancer, over a rolling 28-day window.
+
+Every clause is doing work. **99%** names the percentile. **300ms** is the
+threshold. **At the load balancer** says where it is measured, which excludes
+the client's own network but includes your queueing. **28-day rolling window**
+stops a single bad afternoon from being permanently damning, or a single good
+week from covering a bad one.
+
+<Callout type="trap" title="You cannot average percentiles">
+Adding the p95 of the auth service to the p95 of the orders service does not
+give you the p95 of a request that calls both. Percentiles are not additive —
+the 95th-percentile calls of the two services are usually not the same
+requests. To get a p95 for the composite, measure the composite.
+</Callout>
+
+<Quiz
+  client:visible
+  id="m1l4-fanout"
+  question="Service A has a p99 of 800ms. Your page makes 10 independent calls to it and renders only when all have returned. Roughly what share of page loads include at least one call slower than 800ms?"
+  choices={[
+    {
+      text: "About 1%, the same as the per-call rate.",
+      why: "This would hold if the page made a single call. Every additional independent call is another chance to draw from the slow 1%."
+    },
+    {
+      text: "About 10%, since 1% × 10 calls.",
+      why: "Very close by intuition, and the right instinct — but the exact figure comes from the probability that no call is slow: 1 − 0.99¹⁰."
+    },
+    {
+      text: "About 9.6%, from 1 − 0.99¹⁰.",
+      why: "Correct. The chance all ten land in the fast 99% is 0.99¹⁰ ≈ 0.904, so roughly 9.6% of page loads touch the tail. A 1-in-100 problem for the service is a 1-in-10 problem for the page."
+    },
+    {
+      text: "It cannot be calculated without knowing the median.",
+      why: "The median tells you about typical requests. This question is only about how often at least one call lands beyond the p99 threshold, which needs nothing but the percentile and the number of calls."
+    }
+  ]}
+  answer={2}
+/>
+
+## What to take away
+
+Report percentiles, not means. Measure at the client, not the server. Make your
+load generator immune to coordinated omission. And before you split a service
+in two, multiply out what that does to your tail.

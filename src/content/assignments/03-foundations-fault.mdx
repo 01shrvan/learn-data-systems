@@ -1,0 +1,47 @@
+---
+title: Classify the incident
+module: 01-foundations
+order: 3
+prompt: A deploy at 14:05 raised the error rate to 100% on one endpoint. Rollback at 14:40 fixed it. The change had passed review and CI. Where is the fault, and what would you change?
+difficulty: warmup
+topics: [reliability, human-factors, operability]
+---
+
+Say which category of fault this is, then name what you would change so the next
+one costs five minutes instead of thirty-five.
+
+<Reveal>
+
+**The fault is a software fault, delivered by a human process — and the failure
+is an operability failure.**
+
+Separating those three is the exercise:
+
+- The **fault** is a bug in the deployed code. It is systematic: every instance
+  had it, which is why the error rate went to 100% rather than to a third.
+- The **trigger** was a human process that let it reach production. Review and CI
+  passed, so the useful question is what they do not cover — most often, the
+  behaviour only appears against production-shaped data or config.
+- The **failure** — thirty-five minutes of a broken endpoint — is mostly about
+  detection and recovery, not about the bug. A bug that reaches production and
+  is rolled back in ninety seconds is a non-event.
+
+What to change, roughly in order of value:
+
+1. **Detection.** Thirty-five minutes suggests a human noticed rather than an
+   alert. An error-rate alert per endpoint, tied to deploys, turns this into
+   minutes.
+2. **Automatic rollback on a deploy-scoped error spike.** The machine is faster
+   than the on-call engineer, and this failure shape — fine before 14:05, broken
+   after — is the easiest one to detect automatically.
+3. **Progressive delivery.** Ship to 5% of traffic first. The same bug then costs
+   5% of one endpoint for two minutes.
+4. **Ask what CI could not see.** If the bug needed production data shape or
+   config to appear, that gap is the real finding, and it will produce the next
+   incident too.
+
+The answer to avoid is "the engineer should have tested more carefully." It
+ends the investigation one step early and leaves every part of the system that
+allowed a 35-minute outage exactly as it was.
+
+</Reveal>
