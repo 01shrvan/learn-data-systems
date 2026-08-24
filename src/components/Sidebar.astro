@@ -1,0 +1,94 @@
+---
+import { getCurriculum, labHref, lessonHref, practiceHref, progressKey, unprefix } from '../lib/curriculum';
+
+interface Props {
+  /** Content id of the page currently open, so it can be marked active. */
+  currentId?: string;
+}
+
+const { currentId } = Astro.props;
+const { modules } = await getCurriculum();
+const path = Astro.url.pathname;
+---
+
+<nav class="toc-rail" aria-label="Course contents">
+  <p class="toc-rail__heading eyebrow">Contents</p>
+  <ol class="toc-rail__modules">
+    {
+      modules.map((node) => (
+        <li class="toc-rail__module">
+          <a
+            class="toc-rail__module-link"
+            href={node.href}
+            aria-current={path === node.href ? 'page' : undefined}
+          >
+            <span class="toc-rail__num">{String(node.module.data.order).padStart(2, '0')}</span>
+            <span>{node.module.data.shortTitle}</span>
+          </a>
+
+          <ol class="toc-rail__items">
+            {node.lessons.map((lesson) => (
+              <li>
+                <a
+                  class="toc-rail__item"
+                  href={lessonHref(lesson)}
+                  data-progress-key={progressKey('lesson', lesson.id)}
+                  aria-current={currentId === lesson.id ? 'page' : undefined}
+                >
+                  <span class="toc-rail__dot" aria-hidden="true" />
+                  <span class="toc-rail__label">{lesson.data.title}</span>
+                </a>
+              </li>
+            ))}
+
+            {node.labs.map((lab) => (
+              <li>
+                <a
+                  class="toc-rail__item toc-rail__item--lab"
+                  href={labHref(lab)}
+                  data-progress-key={progressKey('lab', lab.id)}
+                  aria-current={currentId === lab.id ? 'page' : undefined}
+                >
+                  <span class="toc-rail__dot" aria-hidden="true" />
+                  <span class="toc-rail__label">{lab.data.title}</span>
+                  <span class="toc-rail__tag">Lab</span>
+                </a>
+              </li>
+            ))}
+
+            {node.assignments.length > 0 && (
+              <li>
+                <a
+                  class="toc-rail__item toc-rail__item--practice"
+                  href={practiceHref(node.module)}
+                  aria-current={path === practiceHref(node.module) ? 'page' : undefined}
+                >
+                  <span class="toc-rail__dot" aria-hidden="true" />
+                  <span class="toc-rail__label">
+                    Practice ({node.assignments.length} questions)
+                  </span>
+                </a>
+              </li>
+            )}
+          </ol>
+        </li>
+      ))
+    }
+  </ol>
+</nav>
+
+<script>
+  import { getCompleted, onProgressChange } from '../lib/progress';
+
+  // The rail itself is static HTML; only the completion ticks are dynamic, so
+  // this stays a few lines of DOM work rather than a hydrated component.
+  const paint = () => {
+    const done = getCompleted();
+    document.querySelectorAll<HTMLElement>('[data-progress-key]').forEach((el) => {
+      el.classList.toggle('is-done', el.dataset.progressKey! in done);
+    });
+  };
+
+  paint();
+  onProgressChange(paint);
+</script>

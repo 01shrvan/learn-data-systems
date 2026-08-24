@@ -1,0 +1,29 @@
+{
+  "name": "learn-data-systems",
+  "version": "0.1.0",
+  "description": "An original, hands-on course on how data systems actually work.",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "sync": "astro sync"
+  },
+  "type": "module",
+  "dependencies": {
+    "@astrojs/mdx": "^7.0.7",
+    "@astrojs/preact": "^6.0.4",
+    "@astrojs/sitemap": "^3.7.3",
+    "@codemirror/autocomplete": "^6.20.3",
+    "@codemirror/commands": "^6.11.0",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/language": "^6.12.4",
+    "@codemirror/state": "^6.7.1",
+    "@codemirror/view": "^6.43.9",
+    "@lezer/highlight": "^1.2.3",
+    "astro": "^7.2.4",
+    "codemirror": "^6.0.2",
+    "preact": "^10.29.8"
+  },
+  "private": true
+}

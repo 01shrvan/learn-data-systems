@@ -1,0 +1,14 @@
+---
+interface Props {
+  /** The sentence a learner should still remember in six months. */
+  label?: string;
+}
+const { label = 'The idea' } = Astro.props;
+---
+
+<div class="key-idea">
+  <p class="key-idea__label eyebrow">{label}</p>
+  <div class="key-idea__body">
+    <slot />
+  </div>
+</div>

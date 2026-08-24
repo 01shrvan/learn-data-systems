@@ -1,0 +1,17 @@
+---
+interface Props {
+  /** What is behind the fold, e.g. "Show a worked answer". */
+  label?: string;
+}
+const { label = 'Show a worked answer' } = Astro.props;
+---
+
+<details class="reveal">
+  <summary class="reveal__summary">
+    <span class="reveal__chevron" aria-hidden="true">›</span>
+    {label}
+  </summary>
+  <div class="reveal__body">
+    <slot />
+  </div>
+</details>

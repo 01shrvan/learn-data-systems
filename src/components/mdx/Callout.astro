@@ -1,0 +1,28 @@
+---
+interface Props {
+  /**
+   * `note` — context worth knowing.
+   * `trap` — a mistake people reliably make here.
+   * `history` — why the thing ended up this way.
+   * `warning` — something that will bite you in production.
+   */
+  type?: 'note' | 'trap' | 'history' | 'warning';
+  title?: string;
+}
+
+const { type = 'note', title } = Astro.props;
+
+const defaults: Record<string, string> = {
+  note: 'Note',
+  trap: 'Common trap',
+  history: 'Why it ended up this way',
+  warning: 'This will bite you',
+};
+---
+
+<aside class:list={['callout', `callout--${type}`]}>
+  <p class="callout__title">{title ?? defaults[type]}</p>
+  <div class="callout__body">
+    <slot />
+  </div>
+</aside>

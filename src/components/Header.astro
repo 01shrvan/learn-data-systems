@@ -1,0 +1,48 @@
+---
+import { getCurriculum, progressKey } from '../lib/curriculum';
+import GlobalProgress from './GlobalProgress';
+
+const { steps } = await getCurriculum();
+const allKeys = steps.map((s) => progressKey(s.kind, s.id));
+
+const path = Astro.url.pathname;
+const links = [
+  { href: '/learn', label: 'Course' },
+  { href: '/labs', label: 'Labs' },
+  { href: '/glossary', label: 'Glossary' },
+];
+const isActive = (href: string) => path === href || path.startsWith(`${href}/`);
+---
+
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="wordmark" href="/">
+      <span class="wordmark__mark" aria-hidden="true">
+        <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.4">
+          <ellipse cx="10" cy="5" rx="7" ry="2.8"></ellipse>
+          <path d="M3 5v10c0 1.55 3.13 2.8 7 2.8s7-1.25 7-2.8V5"></path>
+          <path d="M3 10c0 1.55 3.13 2.8 7 2.8s7-1.25 7-2.8"></path>
+        </svg>
+      </span>
+      <span class="wordmark__text">Learn Data Systems</span>
+    </a>
+
+    <nav class="site-nav" aria-label="Primary">
+      {
+        links.map((link) => (
+          <a
+            href={link.href}
+            class="site-nav__link"
+            aria-current={isActive(link.href) ? 'page' : undefined}
+          >
+            {link.label}
+          </a>
+        ))
+      }
+    </nav>
+
+    <div class="site-header__end">
+      <GlobalProgress client:idle keys={allKeys} />
+    </div>
+  </div>
+</header>

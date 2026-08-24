@@ -1,0 +1,22 @@
+---
+interface Props {
+  /** Caption text. Every figure needs one — a diagram without a claim is decoration. */
+  caption: string;
+  /** Optional exhibit number, e.g. "3.2". */
+  number?: string;
+  /** Let a wide diagram break out of the reading measure. */
+  wide?: boolean;
+}
+
+const { caption, number, wide = false } = Astro.props;
+---
+
+<figure class:list={['figure', wide && 'figure--wide']}>
+  <div class="figure__frame">
+    <slot />
+  </div>
+  <figcaption class="figure__caption">
+    {number && <span class="figure__num">Figure {number}</span>}
+    {caption}
+  </figcaption>
+</figure>

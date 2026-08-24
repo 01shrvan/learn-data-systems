@@ -1,0 +1,57 @@
+---
+import Base from './Base.astro';
+import Sidebar from '../components/Sidebar.astro';
+import type { MarkdownHeading } from 'astro';
+
+interface Props {
+  title: string;
+  description: string;
+  currentId?: string;
+  /** Headings from the rendered MDX, used for the on-this-page rail. */
+  headings?: MarkdownHeading[];
+  /** Hide the right-hand rail on pages that are mostly interactive. */
+  wide?: boolean;
+}
+
+const { title, description, currentId, headings = [], wide = false } = Astro.props;
+// Depth 2 is the section level; deeper headings make the rail noisy.
+const outline = headings.filter((h) => h.depth === 2);
+---
+
+<Base title={title} description={description}>
+  <div class:list={['course', wide && 'course--wide']}>
+    <aside class="course__rail">
+      <div class="course__rail-inner">
+        <Sidebar currentId={currentId} />
+      </div>
+    </aside>
+
+    <div class="course__body">
+      <slot />
+    </div>
+
+    {
+      !wide && (
+        <aside class="course__aside">
+          {outline.length > 1 && (
+            <nav class="outline" aria-label="On this page">
+              <p class="outline__heading eyebrow">On this page</p>
+              <ul>
+                {outline.map((heading) => (
+                  <li>
+                    <a href={`#${heading.slug}`}>{heading.text}</a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
+        </aside>
+      )
+    }
+  </div>
+
+  <details class="course__mobile-nav">
+    <summary>Course contents</summary>
+    <Sidebar currentId={currentId} />
+  </details>
+</Base>

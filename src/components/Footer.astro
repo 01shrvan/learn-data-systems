@@ -1,0 +1,29 @@
+---
+import ResetProgress from './ResetProgress';
+const year = new Date().getFullYear();
+---
+
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p>
+        <strong>Learn Data Systems</strong> is an original, hands-on course on how data systems
+        actually work. It is written to be read alongside Martin Kleppmann&rsquo;s
+        <em>Designing Data-Intensive Applications</em>, but it is not a summary of that book and
+        reproduces none of its text — buy the book, it is worth it.
+      </p>
+    </div>
+
+    <nav class="site-footer__links" aria-label="Footer">
+      <a href="/learn">Course</a>
+      <a href="/labs">Labs</a>
+      <a href="/glossary">Glossary</a>
+      <a href="/about">About</a>
+    </nav>
+
+    <div class="site-footer__meta">
+      <p>&copy; {year} · Prose and code are original work.</p>
+      <ResetProgress client:idle />
+    </div>
+  </div>
+</footer>
