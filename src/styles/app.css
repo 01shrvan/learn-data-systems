@@ -3,7 +3,6 @@
 
 @import "@fontsource-variable/bricolage-grotesque";
 @import "@fontsource-variable/geist";
-@import "@fontsource-variable/geist-mono";
 
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant light (&:where(.light, .light *));
@@ -18,9 +17,9 @@
  * different accent, different type, different signature devices.
  */
 @theme {
-  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --font-display: "Bricolage Grotesque Variable";
+  --font-sans: "Geist Variable";
+  --font-mono: "Geist Variable";
 
   /* ---- dark: blueprint stock ---- */
   --color-stock: oklch(0.187 0.014 255);
@@ -104,6 +103,20 @@
     line-height: 1.65;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+
+  code,
+  kbd,
+  pre,
+  samp {
+    font-family: var(--font-mono);
   }
 
   ::selection {
