@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+
+# Answer engines are welcome; the glossary and lessons are written to be cited.
+User-agent: GPTBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+Sitemap: https://learn-data-systems.vercel.app/sitemap-index.xml

@@ -1,6 +1,7 @@
 ---
 import '../styles/app.css';
 import Shell from '../components/Shell.astro';
+import { SITE } from '../lib/seo';
 
 interface Props {
   title: string;
@@ -9,36 +10,80 @@ interface Props {
   bareTitle?: boolean;
   /** Course pages need room for the contents rail; everything else stays narrow. */
   width?: 'column' | 'deck';
+  /** schema.org JSON-LD objects for this page. */
+  schemas?: Record<string, unknown>[];
+  /** Sequential neighbours, so crawlers can follow the course in order. */
+  prevHref?: string;
+  nextHref?: string;
+  /** Keep thin or duplicative pages out of the index. */
+  noindex?: boolean;
 }
 
-const { title, description, bareTitle = false, width = 'column' } = Astro.props;
-const pageTitle = bareTitle ? title : `${title} — Learn Data Systems`;
-const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url.origin);
+const {
+  title,
+  description,
+  bareTitle = false,
+  width = 'column',
+  schemas = [],
+  prevHref,
+  nextHref,
+  noindex = false,
+} = Astro.props;
+
+const pageTitle = bareTitle ? title : `${title} — ${SITE.name}`;
+const origin = Astro.site ?? new URL(Astro.url.origin);
+const canonical = new URL(Astro.url.pathname, origin);
+const ogImage = new URL('/og.png', origin);
 ---
 
 <!doctype html>
-<html lang="en" class="light">
+<html lang={SITE.lang} class="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="sitemap" href="/sitemap-index.xml" />
-    <link rel="canonical" href={canonical} />
 
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex, follow" />}
+    {!noindex && <meta name="robots" content="index, follow, max-image-preview:large" />}
+    {prevHref && <link rel="prev" href={new URL(prevHref, origin)} />}
+    {nextHref && <link rel="next" href={new URL(nextHref, origin)} />}
+
+    <meta name="author" content={SITE.author} />
+    <meta name="generator" content={Astro.generator} />
 
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Learn Data Systems" />
+    <meta property="og:site_name" content={SITE.name} />
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={SITE.tagline} />
+    <meta property="og:locale" content={SITE.locale} />
+
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={pageTitle} />
     <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={SITE.tagline} />
+
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
 
     <meta name="theme-color" content="#12161c" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)" />
+
+    {
+      schemas.map((schema) => (
+        <script type="application/ld+json" set:html={JSON.stringify(schema)} is:inline />
+      ))
+    }
 
     <script is:inline>
       // Set the theme before first paint so the page never flashes the wrong one.

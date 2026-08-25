@@ -14,6 +14,7 @@ import {
   progressKey,
   unprefix,
 } from '../../lib/curriculum';
+import { breadcrumbSchema, lessonSchema } from '../../lib/seo';
 
 export async function getStaticPaths() {
   const { modules } = await getCurriculum();
@@ -29,9 +30,26 @@ const { lab, mod } = Astro.props;
 const { Content } = await render(lab);
 const { prev, next } = await getNeighbours(lab.id);
 const source = getLabSource(lab.data.code);
+
+const origin = Astro.site ?? new URL(Astro.url.origin);
+const schemas = [
+  lessonSchema(origin, {
+    title: lab.data.title,
+    description: lab.data.summary,
+    path: Astro.url.pathname,
+    minutes: lab.data.minutes,
+    position: lab.data.order,
+    kind: 'lab',
+  }),
+  breadcrumbSchema(origin, [
+    { label: 'Course', href: '/learn' },
+    { label: mod.data.shortTitle, href: moduleHref(mod) },
+    { label: lab.data.title, href: Astro.url.pathname },
+  ]),
+];
 ---
 
-<Course title={lab.data.title} description={lab.data.summary} currentId={lab.id} wide>
+<Course title={lab.data.title} description={lab.data.summary} currentId={lab.id} wide schemas={schemas} prevHref={prev?.href} nextHref={next?.href}>
   <PageHead
     title={lab.data.title}
     summary={lab.data.summary}

@@ -3,6 +3,7 @@ import { getCollection, render } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import PageHead from '../components/PageHead.astro';
 import { mdxComponents } from '../components/mdx/registry';
+import { glossarySchema } from '../lib/seo';
 
 const entries = (await getCollection('glossary')).sort((a, b) =>
   a.data.term.localeCompare(b.data.term),
@@ -13,12 +14,25 @@ const rendered = await Promise.all(
 );
 
 const slugFor = (term: string) => term.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+const origin = Astro.site ?? new URL(Astro.url.origin);
+const schemas = [
+  glossarySchema(
+    origin,
+    entries.map((entry) => ({
+      term: entry.data.term,
+      short: entry.data.short,
+      slug: slugFor(entry.data.term),
+    })),
+  ),
+];
 ---
 
 <Base
   title="Glossary"
   description="Every term this course introduces, defined once, in plain language."
   width="deck"
+  schemas={schemas}
 >
   <div class="mx-auto w-full max-w-deck px-gutter py-14">
     <PageHead

@@ -4,6 +4,7 @@ import ContinueCta from '../components/ContinueCta';
 import PercentileSim from '../components/sim/PercentileSim';
 import RuledHeading from '../components/RuledHeading.astro';
 import { formatDuration, getCurriculum, progressKey } from '../lib/curriculum';
+import { courseSchema, websiteSchema, SITE } from '../lib/seo';
 
 const { modules, steps, totalMinutes } = await getCurriculum();
 const ctaSteps = steps.map((step) => ({
@@ -13,6 +14,13 @@ const ctaSteps = steps.map((step) => ({
 }));
 const startHref = steps[0]?.href ?? '/learn';
 const labCount = modules.reduce((sum, node) => sum + node.labs.length, 0);
+const lessonCount = modules.reduce((sum, node) => sum + node.lessons.length, 0);
+
+const origin = Astro.site ?? new URL(Astro.url.origin);
+const schemas = [
+  websiteSchema(origin),
+  courseSchema(origin, { moduleCount: modules.length, lessonCount, totalMinutes }),
+];
 
 const stats = [
   { label: 'Modules', value: String(modules.length) },
@@ -48,20 +56,21 @@ const pillars = [
 <Base
   title="Learn Data Systems"
   bareTitle
-  description="An original, hands-on course on how data systems actually work — lessons, interactive simulators, and labs you write in the browser."
+  description={SITE.description}
   width="deck"
+  schemas={schemas}
 >
   <section class="gridded border-b border-rule">
-    <div class="mx-auto w-full max-w-deck px-gutter py-20 lg:py-28">
+    <div class="mx-auto w-full max-w-deck px-gutter pt-12 pb-16 lg:pt-16 lg:pb-20">
       <p class="spec anim-rise text-live">A hands-on course</p>
 
-      <h1 class="anim-rise mt-6 max-w-[16ch] text-hero" style="animation-delay:80ms">
+      <h1 class="anim-rise mt-5 max-w-[16ch] text-hero" style="animation-delay:80ms">
         Everything above the database is easy.
         <span class="block text-live">This is the hard part.</span>
       </h1>
 
       <p
-        class="anim-rise mt-8 max-w-measure text-step-1 leading-relaxed text-ink-soft"
+        class="anim-rise mt-6 max-w-measure text-step-1 leading-relaxed text-ink-soft"
         style="animation-delay:160ms"
       >
         Indexes, replication lag, a schema change that breaks a deploy at 3am — the parts of
@@ -69,7 +78,7 @@ const pillars = [
         read about them here. You will build them, break them, and watch the numbers move.
       </p>
 
-      <div class="anim-rise mt-10 flex flex-wrap items-center gap-6" style="animation-delay:240ms">
+      <div class="anim-rise mt-8 flex flex-wrap items-center gap-6" style="animation-delay:240ms">
         <ContinueCta client:load steps={ctaSteps} startHref={startHref} />
         <a
           href="/learn"
@@ -79,12 +88,14 @@ const pillars = [
         </a>
       </div>
 
-      <dl class="anim-rise mt-16 grid max-w-3xl grid-cols-2 gap-px border border-rule bg-rule sm:grid-cols-4" style="animation-delay:320ms">
+      <dl class="anim-rise mt-12 grid max-w-3xl grid-cols-2 gap-px border border-rule bg-rule sm:grid-cols-4" style="animation-delay:320ms">
         {
           stats.map((stat) => (
             <div class="bg-stock p-4">
               <dt class="spec text-ink-dim">{stat.label}</dt>
-              <dd class="plate-no mt-2 text-step-2 text-ink">{stat.value}</dd>
+              <dd class="mt-2 font-display text-step-2 leading-tight tracking-tight text-ink tabular-nums">
+                {stat.value}
+              </dd>
             </div>
           ))
         }

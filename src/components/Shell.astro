@@ -1,5 +1,6 @@
 ---
 import ThemeToggle from './ThemeToggle.astro';
+import Mark from './Mark.astro';
 import GlobalProgress from './GlobalProgress';
 import ResetProgress from './ResetProgress';
 import { getCurriculum, progressKey } from '../lib/curriculum';
@@ -32,15 +33,8 @@ const nav = [
       ]}
     >
       <a href="/" class="group flex shrink-0 items-center gap-2.5" aria-label="Learn Data Systems">
-        <span
-          class="grid size-6 place-items-center border border-rule-strong text-live transition-colors duration-200 group-hover:border-live"
-        >
-          <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
-            <path d="M2 4h12M2 8h12M2 12h12"></path>
-            <circle cx="5" cy="4" r="1.3" fill="currentColor" stroke="none"></circle>
-            <circle cx="10" cy="8" r="1.3" fill="currentColor" stroke="none"></circle>
-            <circle cx="7" cy="12" r="1.3" fill="currentColor" stroke="none"></circle>
-          </svg>
+        <span class="grid size-7 shrink-0 place-items-center bg-live text-stock">
+          <Mark size={21} />
         </span>
         <span class="hidden text-step--1 font-medium tracking-tight sm:inline">
           Learn Data Systems

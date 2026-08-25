@@ -1,8 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="7" fill="#08090a"/>
-  <g fill="none" stroke="#e0a02a" stroke-width="2" stroke-linecap="round">
-    <ellipse cx="16" cy="9.5" rx="9" ry="3.6"/>
-    <path d="M7 9.5v13c0 2 4 3.6 9 3.6s9-1.6 9-3.6v-13"/>
-    <path d="M7 16c0 2 4 3.6 9 3.6s9-1.6 9-3.6"/>
-  </g>
+  <style>
+    .plate { fill: #f5f6f8; }
+    .mark { color: #1668a8; }
+    @media (prefers-color-scheme: dark) {
+      .plate { fill: #12161c; }
+      .mark { color: #57c9e8; }
+    }
+  </style>
+  <rect class="plate" width="32" height="32" rx="4" />
+  <g class="mark"><g transform="translate(4 4) scale(0.022222222222222223)" fill="currentColor">
+  <circle cx="535.75" cy="396.32" r="74"/>
+  <circle cx="684.42" cy="534.96" r="74"/>
+  <circle cx="397.11" cy="545" r="74"/>
+  <circle cx="545.78" cy="683.64" r="74"/>
+  <circle cx="540.5" cy="540" r="52"/></g></g>
 </svg>
