@@ -1,0 +1,55 @@
+---
+title: Justify the index
+module: 03-storage
+order: 2
+prompt: A table has nine indexes. Inserts have become slow. A colleague proposes adding a tenth to fix a slow report. What do you say?
+difficulty: warmup
+topics: [indexes, write-amplification]
+---
+
+Answer in a way that is useful rather than merely obstructive: what you would
+measure, and what you would propose instead.
+
+<Reveal>
+
+**The tenth index is not obviously wrong, but nobody has done the arithmetic
+that would tell us — and the slow inserts are evidence the first nine were
+added the same way.**
+
+The governing fact: an index is derived data that must be updated on every
+write touching its columns. Nine indexes means a single-row insert performs ten
+write operations. The slow inserts are not a mystery to investigate; they are a
+bill arriving.
+
+**What I would measure first:**
+
+1. **Which indexes are actually used.** Every serious database tracks index
+   scan counts — `pg_stat_user_indexes` in Postgres. In a table with nine it is
+   common to find two or three never scanned since the last restart: pure write
+   cost, zero read benefit. Dropping those may fix the insert problem outright.
+2. **Whether an existing index already covers the report.** A composite index on
+   `(a, b)` serves queries filtering on `a` alone. The proposed index may be a
+   prefix of one that already exists.
+3. **What the report's plan actually does.** If it is slow for some other reason
+   — a bad join order, an N+1, a function wrapped around an indexed column
+   defeating it — the new index will not help, and every writer will still pay
+   for it.
+
+**What I would propose:**
+
+- Drop the unused indexes first, then re-measure the report. That change has a
+  benefit and no cost, which makes it the easy one to agree on.
+- If the report still needs an index, add it — but **as a trade stated out
+  loud**: this report goes from 40s to 200ms, and every insert gets roughly 10%
+  slower. That is frequently a good deal. It is only a bad one when nobody
+  noticed they were making it.
+- If the report scans most of the table and aggregates, the right answer may not
+  be an index at all. That is the OLAP shape from lesson five, and it belongs on
+  a replica or a column store rather than competing with the transactional
+  workload.
+
+The principle from the module: every index speeds up reads that use it and slows
+every write. Nine indexes is not automatically wrong. Nine indexes nobody can
+justify individually is.
+
+</Reveal>

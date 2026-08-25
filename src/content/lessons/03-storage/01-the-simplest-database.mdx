@@ -1,0 +1,150 @@
+---
+title: The Simplest Database That Works
+module: 03-storage
+order: 1
+summary: Two lines of shell make a real database. Understanding exactly why it becomes unusable is the whole of this module in miniature.
+minutes: 9
+objectives:
+  - Explain why appending to a log is the fastest way to write
+  - State the cost of the two-line database's read path and why it is unacceptable
+  - Describe what compaction reclaims and why the log can still be append-only
+---
+
+import Quiz from '../../../components/mdx/Quiz';
+
+Here is a database. It is not a toy — it has properties that real storage
+engines work hard to keep.
+
+```bash
+db_set () { echo "$1,$2" >> database; }
+db_get () { grep "^$1," database | sed -e "s/^$1,//" | tail -n 1; }
+```
+
+`db_set` appends a line. `db_get` finds every line for a key and takes the last
+one. That is it.
+
+```bash
+$ db_set 42 '{"name":"Ada"}'
+$ db_set 42 '{"name":"Ada Lovelace"}'
+$ db_get 42
+{"name":"Ada Lovelace"}
+```
+
+It handles updates — by appending a newer record and letting the reader prefer
+the last one. It survives a crash mid-write, because a truncated final line
+leaves every earlier record intact.
+
+## Why the write path is genuinely excellent
+
+`db_set` is, near enough, the fastest possible write. Appending to a file is
+**sequential**, and sequential beats random by a wide margin on every storage
+device ever built — for different reasons each time, which is why the advantage
+keeps surviving hardware changes.
+
+On spinning disks the head had to physically move for a random write. On SSDs
+there is no head, but the flash translation layer must erase a whole block
+before rewriting part of one, so scattered small writes turn into a great deal
+of internal copying. Sequential appends let the drive fill blocks in order and
+mostly avoid that.
+
+<KeyIdea>
+An append-only log is the highest-throughput write pattern available. Nearly
+every high-write storage engine is, underneath, a log plus some machinery to
+make reading it bearable — including the write-ahead log inside the
+update-in-place engines you will meet later in this module.
+</KeyIdea>
+
+## Why the read path is unusable
+
+`db_get` scans the entire file. Every time. For every key.
+
+That is **O(n)** in the number of records ever written — not records currently
+live, records *ever written*, because the old versions are still sitting there.
+Double the writes and every read gets twice as slow, including reads of keys you
+wrote years ago.
+
+<Callout type="trap" title="The asymmetry is the point">
+Writes are O(1) and reads are O(n). Almost every storage-engine design is an
+attempt to keep the first property while fixing the second — and every one of
+them pays for it somewhere. Where they pay is what distinguishes them.
+</Callout>
+
+## The second problem: the file never stops growing
+
+Write the same key a thousand times and the file holds a thousand records, of
+which 999 are dead. Disk fills with history nobody asked for.
+
+The fix is **compaction**: read the log, keep only the most recent value for
+each key, write a new file, swap it in, delete the old one.
+
+```text
+before   k1=a  k2=b  k1=c  k3=d  k1=e  k2=f
+after    k3=d  k1=e  k2=f
+```
+
+The clever part is that compaction is itself a sequential read and a sequential
+write, and it happens in the background on files nobody is appending to. The
+live log stays append-only throughout; a compacted file is produced beside it
+and swapped in when complete. That structure — *never modify, always produce a
+new file and switch* — is what makes crash recovery straightforward, and it will
+reappear in every engine in this module.
+
+<Callout type="note" title="Compaction is not free, it is deferred">
+It reclaims space and it costs I/O to do so. That I/O competes with live
+traffic, which is why a database can be fast for hours and then develop
+mysterious latency spikes: a large compaction started. The work was never
+avoided, only moved to a moment you did not choose.
+</Callout>
+
+## What we actually need
+
+To fix reads without giving up the append-only write, we need to answer *where
+is the record for key k* without scanning. That is precisely what an **index**
+is.
+
+An index is derived data — an additional structure maintained on the side, from
+which the original data could always be reconstructed. That gives us the
+governing trade-off of the entire module:
+
+<KeyIdea label="The index trade">
+Every index speeds up reads that use it and slows down every write, because the
+write must now update the data *and* the index. There is no such thing as a free
+index — the question is always whether the reads you gain are worth the writes
+you pay.
+</KeyIdea>
+
+This is why databases do not index every column by default, and why a table with
+nine indexes is slow to insert into. It is also why the next lesson starts with
+the simplest possible index and finds out where it breaks.
+
+<Quiz
+  client:visible
+  id="m3l1-append"
+  question="Why does an append-only log beat updating records in place, even on an SSD with no moving parts?"
+  choices={[
+    {
+      text: "Because SSDs cannot overwrite data at all.",
+      why: "They can — the interface accepts a write to any address. The cost is internal: flash must erase a whole block before part of it can be rewritten."
+    },
+    {
+      text: "Because flash erases in large blocks, so scattered small writes cause internal copying that sequential appends avoid.",
+      why: "Correct. The drive's translation layer must relocate live data to erase a block, so random small writes multiply into far more physical writing. Appending lets blocks fill in order."
+    },
+    {
+      text: "Because appending needs no index, and index maintenance is the real cost.",
+      why: "It is true that the log needs no index to write, and index maintenance is a real cost — but the sequential advantage holds even with an index, and it is about physical write patterns."
+    },
+    {
+      text: "Because appends can be buffered in memory while in-place updates cannot.",
+      why: "Both can be buffered; write-back caching does not care which pattern produced the data. The advantage survives the cache and shows up at the device."
+    }
+  ]}
+  answer={1}
+/>
+
+## What to take away
+
+The two-line database is fast to write, impossible to read, and grows forever.
+Compaction fixes the growth. The rest of this module is about fixing the reads —
+and every solution will cost you something on the write path, on the read path,
+or in space.

@@ -1,0 +1,49 @@
+---
+title: Sparse Lookup and the k-Way Merge
+module: 03-storage
+order: 2
+summary: Sorting bought a sparse index and a streaming merge. Write both, including the tombstone rule that stops deleted records rising from the dead.
+difficulty: core
+minutes: 50
+code: sstable-merge
+after: 03-storage/03-sstables-and-lsm
+---
+
+An SSTable here is an array of `{ key, value }` sorted ascending, with
+tombstones as `{ key, deleted: true }`. Four functions.
+
+## What to implement
+
+**`buildSparseIndex(table, every)`** — one entry every `n` records. Always
+include the first, or a lookup has no lower bound to start from.
+
+**`sparseGet(table, index, key)`** — find the last index entry at or below the
+target, then scan forward. Stop the moment you read a key greater than the
+target: in sorted data, passing it proves it is not there. A test counts record
+reads, so scanning the whole table fails even though it returns the right
+answer.
+
+**`mergeTables(tables, dropTombstones)`** — merge sorted tables into one.
+`tables` is ordered oldest first, so a later table wins a duplicate key. Stream
+it: one cursor per table, repeatedly take the smallest key. Concatenating
+everything and sorting produces the right output and defeats the purpose — the
+point is that a merge never needs more memory than one entry per table, which is
+how engines merge files far larger than RAM.
+
+**`rangeScan(table, index, startKey, endKey)`** — live keys in `[start, end)`,
+starting from the index rather than from zero.
+
+<Callout type="trap" title="Three tables, one key">
+When the same key appears in three tables, all three cursors must advance in
+that step. Advance only the winner and the older duplicates reappear later in
+the output — producing a table that is still sorted, still plausible, and
+quietly wrong.
+</Callout>
+
+<Callout type="warning" title="The tombstone flag is the resurrection bug">
+`dropTombstones` exists because dropping one is only safe when nothing older
+survives. Discard a winning tombstone while an older level still holds a value
+for that key, and the next read finds the old value — the deleted record comes
+back. Merging into the bottom level: safe to drop. Merging two upper levels:
+keep it.
+</Callout>

@@ -1,0 +1,51 @@
+---
+title: Pick the engine, then say what would change your mind
+module: 03-storage
+order: 1
+prompt: An audit-log service appends 20,000 events per second, never updates them, and is read mainly by "show me everything for this account in this time window". Which storage engine, and what would flip the decision?
+difficulty: core
+topics: [lsm, btree, amplification]
+---
+
+Choose, justify from the three amplifications, then name a change that would
+reverse it.
+
+<Reveal>
+
+**LSM-tree**, and this workload sits close to the middle of what LSM is for.
+
+Working through the amplifications:
+
+- **Writes dominate absolutely** — 20,000 appends per second, no updates. LSM
+  turns those into sequential writes to a memtable and flushes them in bulk. A
+  B-tree at that rate is doing random page updates plus WAL writes, which is
+  where its write amplification hurts most.
+- **Records are immutable**, so there are no superseded versions to reclaim.
+  Space amplification, normally LSM's weak point, barely applies here —
+  compaction is merging rather than garbage collecting.
+- **Reads are range scans over a sorted key space.** With the key as
+  `{accountId}:{timestamp}`, one account's events in a window are contiguous:
+  one seek, then sequential reading. That is what SSTables are good at.
+- **Read amplification is the real cost**, since a scan may touch several
+  levels. Bloom filters do not help — they answer point-lookup questions, not
+  range ones — so this is a price you pay rather than one you tune away.
+
+**What would flip it:**
+
+- **Reads become point lookups on a low-traffic system.** If writes dropped to
+  hundreds per second and the dominant query became "fetch this one event by
+  id", the B-tree's near-1 read amplification and steadier latency would win,
+  and the write advantage would stop mattering.
+- **A hard p99.9 latency target on reads.** LSM latency is usually better and
+  occasionally much worse, when a large compaction competes for I/O. If the
+  service must never be slow rather than usually be fast, predictability can be
+  worth more than throughput — the Module 1 argument, arriving here.
+- **The events stop being immutable.** A compliance requirement introducing
+  redactions or in-place edits brings space amplification and transactional
+  behaviour back into play, and the comparison has to be redone.
+
+A strong answer names which amplification each argument turns on. A weak one
+says "LSM is for writes" without saying which of the three costs is being
+traded.
+
+</Reveal>
