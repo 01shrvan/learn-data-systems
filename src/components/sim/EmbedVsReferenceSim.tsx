@@ -1,15 +1,6 @@
 import { useMemo, useState } from 'preact/hooks';
 import Slider from './Slider';
 
-/**
- * Embed the related data, or reference it?
- *
- * The trade is legible once you put numbers on it: embedding buys a single read
- * and pays for it on every edit of the shared thing, multiplied by how many
- * copies exist. Referencing inverts that. The dials let a learner find the
- * crossover rather than being told a rule of thumb.
- */
-
 interface Verdict {
   label: string;
   detail: string;
@@ -51,14 +42,10 @@ export default function EmbedVsReferenceSim() {
   const [copies, setCopies] = useState(200);
 
   const model = useMemo(() => {
-    // Embedded: a read touches one document. An edit of the shared entity must
-    // rewrite every document holding a copy of it.
     const embedReadOps = reads * 1;
     const embedWriteOps = entityEdits * copies;
     const embedCost = embedReadOps + embedWriteOps;
 
-    // Referenced: a read touches the document plus the referenced entity. An
-    // edit touches exactly one row, however many documents point at it.
     const referenceReadOps = reads * 2;
     const referenceWriteOps = entityEdits * 1;
     const referenceCost = referenceReadOps + referenceWriteOps;

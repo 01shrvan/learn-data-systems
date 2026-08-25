@@ -6,16 +6,16 @@ import { SITE } from '../lib/seo';
 interface Props {
   title: string;
   description: string;
-  /** Suppress the site-name suffix on pages that are already fully titled. */
+
   bareTitle?: boolean;
-  /** Course pages need room for the contents rail; everything else stays narrow. */
+
   width?: 'column' | 'deck';
-  /** schema.org JSON-LD objects for this page. */
+
   schemas?: Record<string, unknown>[];
-  /** Sequential neighbours, so crawlers can follow the course in order. */
+
   prevHref?: string;
   nextHref?: string;
-  /** Keep thin or duplicative pages out of the index. */
+
   noindex?: boolean;
 }
 
@@ -86,7 +86,7 @@ const ogImage = new URL('/og.png', origin);
     }
 
     <script is:inline>
-      // Set the theme before first paint so the page never flashes the wrong one.
+
       (() => {
         try {
           const saved = localStorage.getItem('theme');
@@ -94,7 +94,6 @@ const ogImage = new URL('/og.png', origin);
           document.documentElement.classList.toggle('dark', dark);
           document.documentElement.classList.toggle('light', !dark);
         } catch {
-          /* storage blocked; the light default in the markup stands */
         }
       })();
     </script>

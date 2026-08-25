@@ -1,14 +1,5 @@
 import { useMemo, useState } from 'preact/hooks';
 
-/**
- * What breaks when a new writer talks to an old reader, and vice versa.
- *
- * Rolling upgrades mean both directions run at once for the length of a deploy,
- * so the matrix — not a single arrow — is the thing to reason about. Each change
- * is evaluated against the rules of the encoding, and the verdict names the
- * mechanism rather than just colouring a cell.
- */
-
 type Change =
   | 'add-optional'
   | 'add-required'
@@ -53,7 +44,6 @@ const CHANGES: { id: Change; label: string; blurb: string }[] = [
   },
 ];
 
-/** New code writes, old code reads. Survives an upgrade in progress. */
 function backward(change: Change, encoding: Encoding): Verdict {
   switch (change) {
     case 'add-optional':
@@ -92,7 +82,6 @@ function backward(change: Change, encoding: Encoding): Verdict {
   }
 }
 
-/** Old code writes, new code reads. Needed for data already on disk. */
 function forward(change: Change, encoding: Encoding): Verdict {
   switch (change) {
     case 'add-optional':

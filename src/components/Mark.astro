@@ -1,20 +1,9 @@
 ---
-/**
- * The site mark: four nodes bound by a single continuous path.
- *
- * Two cuts of the same drawing. The full one is for display sizes; its
- * connecting path is a hairline on a 1080 canvas and turns to grey mush below
- * roughly 32px. The `simple` cut keeps the four nodes and the centre they orbit
- * at a weight that stays legible in a nav bar or a 16px tab icon.
- *
- * Both inherit `currentColor`, so the header, the favicon and the OG card are
- * the same object in different places.
- */
 interface Props {
   size?: number;
-  /** `simple` below ~32px, `full` above it. */
+
   variant?: 'full' | 'simple';
-  /** Give the mark an accessible name when it stands alone. */
+
   title?: string;
 }
 

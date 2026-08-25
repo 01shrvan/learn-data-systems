@@ -21,7 +21,7 @@ export async function getStaticPaths() {
     node.lessons.map((lesson, index) => ({
       params: {
         module: unprefix(node.module.id),
-        // Lesson ids are `<moduleId>/<lessonId>`; only the tail is the param.
+
         lesson: unprefix(lesson.id).split('/').pop()!,
       },
       props: {

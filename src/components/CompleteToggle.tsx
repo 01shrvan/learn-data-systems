@@ -3,15 +3,10 @@ import { isComplete, onProgressChange, toggleComplete } from '../lib/progress';
 
 interface Props {
   progressKey: string;
-  /** Where to send the learner once they mark this done. */
+
   nextHref?: string;
 }
 
-/**
- * The end-of-lesson control. Marking complete and moving on is one action for a
- * learner, so it is one button — with an undo once set, because a mis-click on
- * a progress tracker is annoying to recover from.
- */
 export default function CompleteToggle({ progressKey, nextHref }: Props) {
   const [done, setDone] = useState(false);
   const [ready, setReady] = useState(false);

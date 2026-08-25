@@ -9,15 +9,10 @@ interface Step {
 
 interface Props {
   steps: Step[];
-  /** Where a first-time visitor should go. */
+
   startHref: string;
 }
 
-/**
- * Swaps "Start the course" for "Resume: <lesson>" once there is progress to
- * pick up. Renders the start button during SSR and until localStorage has been
- * read, so the CTA is never missing on first paint.
- */
 export default function ContinueCta({ steps, startHref }: Props) {
   const [resume, setResume] = useState<Step | null>(null);
   const [percent, setPercent] = useState(0);

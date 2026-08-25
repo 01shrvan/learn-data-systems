@@ -116,11 +116,6 @@ const nav = [
 <script>
   import { getCompleted, onProgressChange } from '../lib/progress';
 
-  /*
-   * Ticks every link carrying a progress key. Navigation is static HTML on every
-   * page, so this stays a few lines of DOM work rather than a hydrated component
-   * per row.
-   */
   const paint = () => {
     const done = getCompleted();
     document.querySelectorAll<HTMLElement>('[data-progress-key]').forEach((el) => {

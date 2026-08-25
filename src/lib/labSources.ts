@@ -1,10 +1,3 @@
-/**
- * Loads the three files that make up each lab's code, as raw text.
- *
- * Lab source lives in `src/labs/<slug>/` rather than in the content collection
- * so it stays real, lintable JavaScript that can be opened and edited (and, if
- * we ever want to, unit-tested) instead of a string escaped inside frontmatter.
- */
 const files = import.meta.glob('../labs/**/*.js', {
   query: '?raw',
   import: 'default',

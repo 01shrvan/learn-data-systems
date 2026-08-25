@@ -1,19 +1,9 @@
 import { useMemo, useState } from 'preact/hooks';
 import Slider from './Slider';
 
-/**
- * Why the mean is a bad summary of response time, and what tail latency costs
- * once a single page makes several backend calls.
- *
- * Samples come from a seeded PRNG so the numbers are stable across renders —
- * dragging a dial back where it was should show the same figures, otherwise the
- * learner reads the noise as signal.
- */
-
 const SAMPLE_COUNT = 4000;
 const BUCKETS = 44;
 
-/** Mulberry32 — small, fast, and good enough for a shaped distribution. */
 function makeRng(seed: number) {
   let state = seed >>> 0;
   return () => {
@@ -30,12 +20,11 @@ function generate(median: number, spread: number, stallRate: number): number[] {
   const sigma = spread / 100;
   const out: number[] = [];
   for (let i = 0; i < SAMPLE_COUNT; i += 1) {
-    // Box-Muller into a lognormal: response times are right-skewed, never negative.
     const u1 = Math.max(rng(), 1e-9);
     const u2 = rng();
     const normal = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
     let value = median * Math.exp(sigma * normal);
-    // A slice of requests hit a stalled collector, a cold cache, or a retry.
+
     if (rng() * 100 < stallRate) value *= 4 + rng() * 20;
     out.push(value);
   }
@@ -60,12 +49,8 @@ export default function PercentileSim() {
     const samples = generate(median, spread, stallRate);
     const mean = samples.reduce((sum, value) => sum + value, 0) / samples.length;
 
-    // Probability that a page needing `fanout` independent calls waits on at
-    // least one call in its service's slowest 1%. This is the whole argument
-    // for caring about the tail rather than the average.
     const anySlow = 1 - Math.pow(0.99, fanout);
 
-    // Histogram over a log scale, because the tail is the interesting part.
     const min = samples[0];
     const max = samples[samples.length - 1];
     const logMin = Math.log(min);
@@ -90,7 +75,7 @@ export default function PercentileSim() {
       buckets,
       peak,
       positionOf,
-      // Share of requests faster than the mean — the punchline.
+
       belowMean: samples.filter((value) => value < mean).length / samples.length,
     };
   }, [median, spread, stallRate, fanout]);

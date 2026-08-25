@@ -1,13 +1,3 @@
-/**
- * Generates the brand assets that cannot be authored as plain markup: the
- * favicons, the maskable app icons, and the Open Graph card.
- *
- * Everything derives from one drawing —  the same cluster mark used in the
- * header — so the tab icon, the install icon and the social card cannot drift
- * apart. Run it whenever the mark or the palette changes.
- *
- *   node scripts/build-brand-assets.mjs
- */
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,15 +6,12 @@ import sharp from 'sharp';
 const publicDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
 mkdirSync(publicDir, { recursive: true });
 
-/* Taken from the light theme in app.css. Kept literal here because this script
-   runs outside the CSS pipeline and cannot resolve custom properties. */
 const STOCK = '#f5f6f8';
 const INK = '#1b1f26';
 const LIVE = '#1668a8';
 const RULE = '#d6dae0';
 const INK_SOFT = '#5b636e';
 
-/** The mark's geometry, on a 1080 canvas. Single source for every asset. */
 const MARK_GEOMETRY = `<circle cx="535.75" cy="396.32" r="42.05"/>
   <path d="M539.9,578.14c-.57.05-1.15,0-1.72-.1l.83-.83.89.94Z"/>
   <path d="M737.19,688.42c.99,27.44-20.46,50.46-47.9,51.39-27.44.99-50.46-20.46-51.39-47.9-.05-1.35-.05-2.71,0-4.06,1.09-49.05-60.61-107.16-98.78-109.56.31,0,.57,0,.89-.05l-.1-.1-.89-.94-.83.83-.21.21c.36,0,.78.05,1.15.05-38.27,1.67-101.33,59.67-100.34,108.98v1.15c0,26.61-21.09,48.63-47.96,49.57-27.39.99-50.4-20.46-51.39-47.9-.94-27.44,20.52-50.46,47.96-51.39,1.35-.05,2.71-.05,4.01,0,49.57,1.09,108.36-61.91,109.66-99.92.05-1.93.26-3.8.68-5.68-7.5-38.53-61.76-94.56-108.2-93.57h-1.09c-26.61,0-48.69-21.09-49.62-47.96-.99-27.44,20.46-50.46,47.9-51.39,27.44-.94,50.46,20.52,51.39,47.96.05,1.35.05,2.66,0,4.01-1.09,49.05,60.61,107.16,98.78,109.56,38.27-1.67,101.33-59.67,100.34-108.98v-1.15c0-26.61,21.09-48.63,47.96-49.57,27.39-.94,50.4,20.52,51.39,47.96.94,27.39-20.52,50.4-47.96,51.39-1.35.05-2.71,0-4.01,0-49.57-1.15-108.36,61.86-109.66,99.92-.05,1.93-.26,3.8-.68,5.68,7.45,38.17,60.82,93.52,107,93.52h2.24c26.66,0,48.74,21.14,49.68,47.96Z"/>
@@ -32,25 +19,12 @@ const MARK_GEOMETRY = `<circle cx="535.75" cy="396.32" r="42.05"/>
   <circle cx="397.11" cy="545" r="42.05"/>
   <circle cx="545.78" cy="683.64" r="42.05"/>`;
 
-/**
- * The mark, scaled into a `box`-sized square with `inset` padding on each side.
- * The source art is drawn on a 1080 canvas, so everything is a transform.
- */
 function mark(colour, box, inset = 0) {
   const usable = box - inset * 2;
   const scale = usable / 1080;
   return `<g transform="translate(${inset} ${inset}) scale(${scale})" fill="${colour}">${MARK_GEOMETRY}</g>`;
 }
 
-
-/**
- * A reduced mark for small sizes.
- *
- * The full drawing's connecting path is a hairline at 1080 units; below about
- * 32px it disappears into grey mush and takes the nodes with it. This keeps the
- * four nodes and adds the centre they orbit, at a weight that survives a
- * 16px tab icon while still reading as the same object.
- */
 const MARK_SIMPLE = `
   <circle cx="535.75" cy="396.32" r="74"/>
   <circle cx="684.42" cy="534.96" r="74"/>
@@ -63,7 +37,6 @@ function simpleMark(colour, box, inset = 0) {
   return `<g transform="translate(${inset} ${inset}) scale(${scale})" fill="${colour}">${MARK_SIMPLE}</g>`;
 }
 
-/* ---------- favicon: theme-aware, drawn at 32px ---------- */
 const favicon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
   <style>
     .plate { fill: ${STOCK}; }
@@ -79,7 +52,6 @@ const favicon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
 
 writeFileSync(join(publicDir, 'favicon.svg'), favicon, 'utf8');
 
-/* ---------- raster icons ---------- */
 const smallRaster = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
   <rect width="32" height="32" rx="4" fill="${STOCK}" />
   ${simpleMark(LIVE, 32, 4)}
@@ -90,7 +62,6 @@ const largeRaster = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"
   ${mark(LIVE, 32, 3)}
 </svg>`;
 
-/* Maskable icons get padding, because launchers crop to a circle. */
 const maskable = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
   <rect width="32" height="32" fill="${LIVE}" />
   ${mark(STOCK, 32, 7)}
@@ -104,7 +75,6 @@ const rasters = [
   { name: 'icon-maskable-512.png', size: 512, svg: maskable },
 ];
 
-/* ---------- Open Graph card ---------- */
 const escapeXml = (text) =>
   text.replace(/[<>&'"]/g, (char) =>
     ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[char],

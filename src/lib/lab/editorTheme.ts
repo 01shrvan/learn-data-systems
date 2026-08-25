@@ -2,10 +2,6 @@ import { EditorView } from '@codemirror/view';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
 
-/**
- * CodeMirror theme wired to the site's design tokens rather than its own
- * palette, so the editor stays in step with the rest of the page.
- */
 const base = EditorView.theme(
   {
     '&': {

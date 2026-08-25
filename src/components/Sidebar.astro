@@ -8,7 +8,6 @@ import {
 } from '../lib/curriculum';
 
 interface Props {
-  /** Content id of the page currently open, so it can be marked active. */
   currentId?: string;
 }
 
@@ -21,7 +20,6 @@ const row =
 const idle = 'border-rule text-ink-soft hover:border-rule-strong hover:text-ink';
 const here = 'border-live text-live';
 
-/** Small square that fills in once the step is complete. */
 const pip =
   'mt-1.5 size-1.5 shrink-0 border border-ink-dim transition-colors group-data-[done]:border-live group-data-[done]:bg-live';
 ---

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { getCompleted, onProgressChange, resetAll } from '../lib/progress';
 
-/** Escape hatch in the footer. Hidden until there is something to clear. */
 export default function ResetProgress() {
   const [count, setCount] = useState(0);
 

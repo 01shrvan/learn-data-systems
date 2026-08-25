@@ -10,7 +10,6 @@ import { RUN_TIMEOUT_MS, type RunResponse, type TestResult } from '../../lib/lab
 import { clearDraft, getDraft, saveDraft, setComplete, isComplete } from '../../lib/progress';
 
 interface Props {
-  /** Progress key for this lab, e.g. `lab:storage/hash-index`. */
   labKey: string;
   starter: string;
   tests: string;
@@ -33,7 +32,6 @@ export default function LabRunner({ labKey, starter, tests, solution }: Props) {
   const [revealed, setRevealed] = useState(false);
   const [alreadyDone, setAlreadyDone] = useState(false);
 
-  /** Workers are disposable here: terminating one is how the timeout is enforced. */
   const disposeWorker = () => {
     worker.current?.terminate();
     worker.current = null;
@@ -92,7 +90,6 @@ export default function LabRunner({ labKey, starter, tests, solution }: Props) {
     runRef.current = run;
   }, [run]);
 
-  // Mount the editor once, seeded from any saved draft.
   useEffect(() => {
     if (!host.current || view.current) return;
     setAlreadyDone(isComplete(labKey));
@@ -126,7 +123,7 @@ export default function LabRunner({ labKey, starter, tests, solution }: Props) {
           ]),
           EditorView.updateListener.of((update) => {
             if (!update.docChanged) return;
-            // Cheap debounce: persist when typing pauses, not on every keystroke.
+
             window.clearTimeout(saveTimer.current);
             saveTimer.current = window.setTimeout(
               () => saveDraft(labKey, update.state.doc.toString()),
@@ -144,7 +141,7 @@ export default function LabRunner({ labKey, starter, tests, solution }: Props) {
       view.current = null;
       disposeWorker();
     };
-    // Mount-only: a lab's identity never changes within a page.
+
   }, []);
 
   const replaceDoc = (text: string) => {

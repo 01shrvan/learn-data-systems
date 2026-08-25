@@ -1,13 +1,3 @@
-/**
- * Runs every lab's solution against its own tests, the same way the in-browser
- * worker does: concatenate solution and tests into one function body, with
- * `test` and `assert` injected.
- *
- * A lab whose reference solution does not pass is a broken lab, and that is not
- * something to discover from a learner's bug report.
- *
- *   node scripts/check-labs.mjs
- */
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -123,7 +113,6 @@ for (const lab of labs) {
   const register = (name, fn, options) => registered.push({ name, fn, options });
 
   try {
-    // eslint-disable-next-line no-new-func
     new Function('test', 'assert', 'console', `"use strict";\n${solution}\n;\n${tests}\n`)(
       register,
       assert,

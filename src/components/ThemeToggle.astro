@@ -1,12 +1,3 @@
----
-/**
- * Light is the default because the course is mostly long-form reading. The
- * label is a mono stamp rather than an icon — it matches the metadata voice
- * used everywhere else, and it says which mode you are in, not which one you
- * would switch to.
- */
----
-
 <button
   type="button"
   data-theme-toggle
@@ -31,7 +22,6 @@
     try {
       localStorage.setItem('theme', next);
     } catch {
-      /* storage blocked; the switch still applies for this page view */
     }
   });
 </script>

@@ -6,14 +6,13 @@ interface Props {
   min: number;
   max: number;
   step?: number;
-  /** Rendered next to the label, e.g. `120 ms`. */
+
   display: string;
-  /** One line on what moving this dial means physically. */
+
   note?: string;
   onInput: (value: number) => void;
 }
 
-/** Shared control for every simulator, so they all read and behave the same. */
 export default function Slider({
   label,
   value,

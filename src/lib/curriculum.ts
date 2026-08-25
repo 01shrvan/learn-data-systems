@@ -1,20 +1,10 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 
-/**
- * Builds the single ordered view of the course that every nav element,
- * prev/next control and progress calculation reads from.
- *
- * Content ids carry numeric sort prefixes (`01-foundations/03-percentiles`)
- * so the files sort naturally on disk, but URLs shouldn't inherit them.
- * `unprefix` is the one place that translation happens.
- */
-
 export type Module = CollectionEntry<'modules'>;
 export type Lesson = CollectionEntry<'lessons'>;
 export type Lab = CollectionEntry<'labs'>;
 export type Assignment = CollectionEntry<'assignments'>;
 
-/** `03-percentiles` -> `percentiles`; applied per path segment. */
 export function unprefix(id: string): string {
   return id
     .split('/')
@@ -27,7 +17,6 @@ export function moduleHref(mod: Module): string {
 }
 
 export function lessonHref(lesson: Lesson): string {
-  // Lesson ids are `<moduleId>/<lessonId>`, which maps 1:1 onto the URL.
   return `/learn/${unprefix(lesson.id)}`;
 }
 
@@ -39,7 +28,6 @@ export function practiceHref(mod: Module): string {
   return `/learn/${unprefix(mod.id)}/practice`;
 }
 
-/** Stable key used for localStorage progress records. Never change casually. */
 export function progressKey(kind: 'lesson' | 'lab', id: string): string {
   return `${kind}:${unprefix(id)}`;
 }
@@ -50,11 +38,10 @@ export interface ModuleNode {
   lessons: Lesson[];
   labs: Lab[];
   assignments: Assignment[];
-  /** Reading + lab minutes, for the "about N hours" line. */
+
   minutes: number;
 }
 
-/** Every trackable unit, in the order a learner meets it. */
 export interface FlatStep {
   kind: 'lesson' | 'lab';
   id: string;
@@ -73,10 +60,6 @@ function byOrder<T extends { data: { order: number } }>(a: T, b: T) {
   return a.data.order - b.data.order;
 }
 
-/**
- * Fails the build on a duplicate slot rather than letting two lessons
- * silently fight over position 3 and render in filesystem order.
- */
 function assertUniqueOrder(
   label: string,
   entries: { id: string; data: { order: number } }[],
@@ -128,8 +111,6 @@ export async function getCurriculum(): Promise<Curriculum> {
     };
   });
 
-  // Labs sit after the lesson they follow on from; unattached labs sit at the
-  // end of their module. This is the order the prev/next controls walk.
   const steps: FlatStep[] = [];
   for (const node of nodes) {
     const trailing = node.labs.filter((lab) => !lab.data.after);
@@ -170,7 +151,6 @@ export async function getCurriculum(): Promise<Curriculum> {
   return cached;
 }
 
-/** Previous and next trackable step around `id`, for the footer pager. */
 export async function getNeighbours(id: string) {
   const { steps } = await getCurriculum();
   const index = steps.findIndex((s) => s.id === id);

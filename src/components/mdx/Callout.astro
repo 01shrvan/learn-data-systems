@@ -1,11 +1,5 @@
 ---
 interface Props {
-  /**
-   * `note` — context worth knowing.
-   * `trap` — a mistake people reliably make here.
-   * `history` — why the thing ended up this way.
-   * `warning` — something that will bite you in production.
-   */
   type?: 'note' | 'trap' | 'history' | 'warning';
   title?: string;
 }
@@ -19,8 +13,6 @@ const defaults: Record<string, string> = {
   warning: 'This will bite you',
 };
 
-/* Told apart by the colour of the label and the tint of the plate, never by a
-   coloured bar down one edge. */
 const tone: Record<string, string> = {
   note: 'text-ink-soft',
   trap: 'text-live',

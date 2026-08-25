@@ -1,15 +1,6 @@
 import { useMemo, useState } from 'preact/hooks';
 import Slider from './Slider';
 
-/**
- * LSM-tree against B-tree, on the three amplifications that decide between
- * them.
- *
- * The numbers are a teaching model, not a benchmark — the point is the shape of
- * each curve and where the crossover sits, so a learner can predict which
- * engine suits a workload instead of memorising "LSM is for writes".
- */
-
 interface Engine {
   name: string;
   writeAmp: number;
@@ -21,25 +12,18 @@ interface Engine {
 function model(writeShare: number, levels: number, fanout: number, bloom: boolean) {
   const readShare = 100 - writeShare;
 
-  // LSM: every record is rewritten once per level it is compacted through.
   const lsmWriteAmp = levels;
-  // A point read may probe every level. Bloom filters skip levels that cannot
-  // hold the key, leaving roughly one real disk read plus the memtable check.
+
   const lsmReadAmp = bloom ? 1 + levels * 0.12 : levels * 0.6;
-  // Superseded versions live on until compaction reclaims them; a bigger fanout
-  // means more sits in the upper levels between merges.
+
   const lsmSpaceAmp = 1 + fanout / 22;
 
-  // B-tree: a write touches the page and the write-ahead log, plus occasional
-  // page splits. It does not grow with data size the way compaction does.
   const btreeWriteAmp = 2.4;
-  // A read walks the tree, but the upper levels are cached, so in practice it
-  // is close to a single page fetch.
+
   const btreeReadAmp = 1.05;
-  // Pages are deliberately left part-empty so inserts have room.
+
   const btreeSpaceAmp = 1.35;
 
-  // Weight each engine's cost by how the workload is actually split.
   const lsmCost = (writeShare / 100) * lsmWriteAmp + (readShare / 100) * lsmReadAmp * 3;
   const btreeCost = (writeShare / 100) * btreeWriteAmp + (readShare / 100) * btreeReadAmp * 3;
 

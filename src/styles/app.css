@@ -7,21 +7,11 @@
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant light (&:where(.light, .light *));
 
-/*
- * Visual register: an engineering field manual. Cool paper, blueprint ink, one
- * electric accent, and a millimetre grid that shows through wherever a page
- * needs to feel measured rather than decorated.
- *
- * Shares a sensibility with shrvan.space — mono metadata, ruled structure,
- * light-first with a dark twin — but none of its values. Different paper,
- * different accent, different type, different signature devices.
- */
 @theme {
   --font-display: "Bricolage Grotesque Variable";
   --font-sans: "Geist Variable";
   --font-mono: "Geist Variable";
 
-  /* ---- dark: blueprint stock ---- */
   --color-stock: oklch(0.187 0.014 255);
   --color-plate: oklch(0.238 0.017 256);
   --color-plate-hi: oklch(0.285 0.019 256);
@@ -31,11 +21,9 @@
   --color-rule: oklch(0.345 0.02 255);
   --color-rule-strong: oklch(0.46 0.025 255);
 
-  /* the one electric */
   --color-live: oklch(0.78 0.17 196);
   --color-live-wash: oklch(0.32 0.06 210);
 
-  /* state, kept in the same cool family so nothing looks like a browser alert */
   --color-pass: oklch(0.8 0.17 152);
   --color-fail: oklch(0.7 0.17 18);
 
@@ -155,7 +143,6 @@
 }
 
 @layer components {
-  /* Monospace metadata: plate numbers, durations, readouts, stamps. */
   .spec {
     font-family: var(--font-mono);
     font-size: var(--text-micro);
@@ -164,7 +151,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Big numeral set in the display face, used to number modules and lessons. */
   .plate-no {
     font-family: var(--font-display);
     font-variant-numeric: tabular-nums;
@@ -184,7 +170,6 @@
     text-decoration-color: var(--color-live);
   }
 
-  /* ---- controls ---- */
   .btn {
     display: inline-flex;
     align-items: center;
@@ -225,14 +210,11 @@
     letter-spacing: 0.06em;
   }
 
-  /* ---- surfaces ---- */
   .plate {
     border: 1px solid var(--color-rule);
     background: var(--color-plate);
   }
 
-  /* Corner ticks: the drawing-sheet device this site uses instead of a
-     drop shadow to say "this is a distinct object". */
   .ticked {
     position: relative;
   }
@@ -259,7 +241,6 @@
   }
 }
 
-/* Millimetre grid — the signature ground of the site. */
 @utility gridded {
   background-image:
     linear-gradient(
@@ -289,7 +270,6 @@
   }
 }
 
-/* ---- motion ---- */
 @keyframes scan {
   from {
     transform: scaleX(0);
@@ -344,7 +324,6 @@
   }
 }
 
-/* ---- prose ---- */
 .prose {
   --tw-prose-body: var(--color-ink-soft);
   --tw-prose-headings: var(--color-ink);
@@ -384,7 +363,6 @@
   text-transform: uppercase;
 }
 
-/* Section breaks are ruled, and numbered by the counter below. */
 .prose :where(h2) {
   counter-increment: section;
   border-top: 1px solid var(--color-rule);
@@ -415,7 +393,6 @@
   overflow-x: auto;
 }
 
-/* ---- simulator dial ---- */
 .dial {
   -webkit-appearance: none;
   appearance: none;
@@ -441,7 +418,6 @@
   box-shadow: 0 0 0 1px var(--color-live);
 }
 
-/* ---- code editor ---- */
 .cm-editor {
   height: 100%;
 }

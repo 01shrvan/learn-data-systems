@@ -7,11 +7,11 @@ interface Props {
   title: string;
   description: string;
   currentId?: string;
-  /** Headings from the rendered MDX, used for the on-this-page rail. */
+
   headings?: MarkdownHeading[];
-  /** Drop the right-hand rail on pages that are mostly interactive. */
+
   wide?: boolean;
-  /** Passed straight through to Base; see the SEO helpers in lib/seo.ts. */
+
   schemas?: Record<string, unknown>[];
   prevHref?: string;
   nextHref?: string;
@@ -27,7 +27,7 @@ const {
   prevHref,
   nextHref,
 } = Astro.props;
-// Depth 2 is the section level; anything deeper makes the rail noisy.
+
 const outline = headings.filter((heading) => heading.depth === 2);
 ---
 

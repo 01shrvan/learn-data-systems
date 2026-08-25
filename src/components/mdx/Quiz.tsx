@@ -3,26 +3,18 @@ import { getQuizAnswer, saveQuizAnswer } from '../../lib/progress';
 
 interface Choice {
   text: string;
-  /** Shown after answering, whether or not this choice was picked. */
+
   why: string;
 }
 
 interface Props {
-  /** Stable id — changing it resets everyone's saved answer. */
   id: string;
   question: string;
   choices: Choice[];
-  /** 0-based index of the correct choice. */
+
   answer: number;
 }
 
-/**
- * A single check-your-understanding question.
- *
- * Every choice carries its own explanation and all of them are revealed after
- * answering. Someone who guessed right for the wrong reason should still find
- * out why the distractor was tempting.
- */
 export default function Quiz({ id, question, choices, answer }: Props) {
   const [picked, setPicked] = useState<number | null>(null);
 

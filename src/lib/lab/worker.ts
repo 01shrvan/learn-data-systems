@@ -1,19 +1,4 @@
-/// <reference lib="webworker" />
 import type { RunRequest, RunResponse, TestResult } from './protocol';
-
-/**
- * Sandbox for learner code.
- *
- * Running in a worker buys two things a same-thread `new Function` cannot:
- * an infinite loop in a compaction routine freezes only the worker (the page
- * terminates it and reports a timeout), and the learner's code has no handle
- * on the DOM to accidentally clobber.
- *
- * Learner code and test code are concatenated into one function body rather
- * than wired together through imports. Labs are single-file exercises, so
- * `class SSTable {}` in the editor is simply in scope for the assertions —
- * no export ceremony for the learner to get wrong.
- */
 
 class AssertionError extends Error {
   constructor(message: string) {
@@ -103,7 +88,7 @@ const assert = {
     }
     throw new AssertionError(message);
   },
-  /** Fails a test outright — useful inside a branch that should be unreachable. */
+
   fail(message = 'assert.fail() was reached') {
     throw new AssertionError(message);
   },
@@ -126,8 +111,6 @@ self.onmessage = async (event: MessageEvent<RunRequest>) => {
 
   const sandboxConsole = {
     log: (...args: unknown[]) => {
-      // Keep a lid on it: a console.log inside a hot loop shouldn't be able to
-      // exhaust memory before the timeout fires.
       if (logs.length < 200) logs.push(args.map((a) => show(a)).join(' '));
     },
   };
@@ -142,7 +125,6 @@ self.onmessage = async (event: MessageEvent<RunRequest>) => {
 
   let body: (t: typeof test, a: typeof assert, c: unknown) => void;
   try {
-    // eslint-disable-next-line no-new-func
     body = new Function(
       'test',
       'assert',

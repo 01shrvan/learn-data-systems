@@ -1,12 +1,3 @@
-/**
- * Per-browser progress. There are no accounts and nothing leaves the device.
- *
- * Every accessor is defensive: private-window Safari throws on write, some
- * browsers throw on read when site data is blocked, and a corrupted blob from
- * an older build must never take the page down with it. A failed read is
- * indistinguishable from "no progress yet", which is the correct fallback.
- */
-
 const VERSION = 'v1';
 const PROGRESS_KEY = `lds:progress:${VERSION}`;
 const DRAFTS_KEY = `lds:drafts:${VERSION}`;
@@ -14,7 +5,7 @@ const QUIZ_KEY = `lds:quiz:${VERSION}`;
 
 export const PROGRESS_EVENT = 'lds:progress-change';
 
-type Store = Record<string, number>; // key -> completion timestamp
+type Store = Record<string, number>;
 
 function read<T extends object>(key: string, fallback: T): T {
   if (typeof localStorage === 'undefined') return fallback;
@@ -33,8 +24,6 @@ function write(key: string, value: object): void {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // Quota exceeded or storage disabled. Progress is a convenience, not a
-    // guarantee — the lesson still reads fine without it.
   }
 }
 
@@ -42,8 +31,6 @@ function announce(): void {
   if (typeof window === 'undefined') return;
   window.dispatchEvent(new CustomEvent(PROGRESS_EVENT));
 }
-
-/* ---------- completion ---------- */
 
 export function getCompleted(): Store {
   return read<Store>(PROGRESS_KEY, {});
@@ -67,7 +54,6 @@ export function toggleComplete(key: string): boolean {
   return next;
 }
 
-/** Fraction complete over a known set of step keys, clamped to 0..1. */
 export function completionRatio(keys: string[]): number {
   if (!keys.length) return 0;
   const store = getCompleted();
@@ -75,7 +61,6 @@ export function completionRatio(keys: string[]): number {
   return done / keys.length;
 }
 
-/** The furthest-along incomplete step, for the "continue where you left off" CTA. */
 export function firstIncomplete(keys: string[]): string | null {
   const store = getCompleted();
   return keys.find((k) => !(k in store)) ?? null;
@@ -88,12 +73,9 @@ export function resetAll(): void {
     localStorage.removeItem(DRAFTS_KEY);
     localStorage.removeItem(QUIZ_KEY);
   } catch {
-    /* nothing we can do */
   }
   announce();
 }
-
-/* ---------- lab code drafts ---------- */
 
 export function getDraft(labId: string): string | null {
   const drafts = read<Record<string, string>>(DRAFTS_KEY, {});
@@ -112,8 +94,6 @@ export function clearDraft(labId: string): void {
   write(DRAFTS_KEY, drafts);
 }
 
-/* ---------- quiz answers ---------- */
-
 export function getQuizAnswer(quizId: string): number | null {
   const answers = read<Record<string, number>>(QUIZ_KEY, {});
   return quizId in answers ? answers[quizId] : null;
@@ -126,11 +106,10 @@ export function saveQuizAnswer(quizId: string, choice: number): void {
   announce();
 }
 
-/** Subscribe to any progress mutation. Returns an unsubscribe function. */
 export function onProgressChange(fn: () => void): () => void {
   if (typeof window === 'undefined') return () => {};
   window.addEventListener(PROGRESS_EVENT, fn);
-  // Keep tabs in sync when the learner has the course open twice.
+
   window.addEventListener('storage', fn);
   return () => {
     window.removeEventListener(PROGRESS_EVENT, fn);

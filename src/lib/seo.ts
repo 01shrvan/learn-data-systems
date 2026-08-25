@@ -1,13 +1,3 @@
-/**
- * Structured data builders.
- *
- * Search engines and answer engines both read schema.org JSON-LD, and a course
- * is one of the few things with a genuinely useful vocabulary — Course,
- * LearningResource and BreadcrumbList all describe exactly what these pages
- * are. Everything here is derived from the content collections, so the markup
- * cannot drift away from the syllabus.
- */
-
 export const SITE = {
   name: 'Learn Data Systems',
   tagline: 'Everything above the database is easy. This is the hard part.',
@@ -16,7 +6,7 @@ export const SITE = {
   author: 'Shrvan Benke',
   repo: 'https://github.com/01shrvan/learn-data-systems',
   locale: 'en_GB',
-  /** Language of the content, for hreflang and the html lang attribute. */
+
   lang: 'en',
 } as const;
 
@@ -24,7 +14,6 @@ type Json = Record<string, unknown>;
 
 const abs = (path: string, site: URL) => new URL(path, site).href;
 
-/** Identity of the course itself, referenced by every lesson page. */
 export function courseSchema(
   site: URL,
   opts: { moduleCount: number; lessonCount: number; totalMinutes: number },
@@ -60,7 +49,6 @@ export function courseSchema(
   };
 }
 
-/** A single lesson or lab, tied back to the course. */
 export function lessonSchema(
   site: URL,
   opts: {
@@ -107,7 +95,6 @@ export function breadcrumbSchema(site: URL, crumbs: Crumb[]): Json {
   };
 }
 
-/** Site-level identity, emitted once on the home page. */
 export function websiteSchema(site: URL): Json {
   return {
     '@context': 'https://schema.org',
@@ -121,7 +108,6 @@ export function websiteSchema(site: URL): Json {
   };
 }
 
-/** A glossary, which answer engines are unusually happy to cite from. */
 export function glossarySchema(
   site: URL,
   terms: { term: string; short: string; slug: string }[],
