@@ -11,14 +11,34 @@ interface Props {
   headings?: MarkdownHeading[];
   /** Drop the right-hand rail on pages that are mostly interactive. */
   wide?: boolean;
+  /** Passed straight through to Base; see the SEO helpers in lib/seo.ts. */
+  schemas?: Record<string, unknown>[];
+  prevHref?: string;
+  nextHref?: string;
 }
 
-const { title, description, currentId, headings = [], wide = false } = Astro.props;
+const {
+  title,
+  description,
+  currentId,
+  headings = [],
+  wide = false,
+  schemas,
+  prevHref,
+  nextHref,
+} = Astro.props;
 // Depth 2 is the section level; anything deeper makes the rail noisy.
 const outline = headings.filter((heading) => heading.depth === 2);
 ---
 
-<Base title={title} description={description} width="deck">
+<Base
+  title={title}
+  description={description}
+  width="deck"
+  schemas={schemas}
+  prevHref={prevHref}
+  nextHref={nextHref}
+>
   <div class="mx-auto w-full max-w-deck px-gutter">
     <details class="my-5 border border-rule lg:hidden">
       <summary class="spec cursor-pointer px-4 py-3 text-ink-soft">Course contents</summary>
