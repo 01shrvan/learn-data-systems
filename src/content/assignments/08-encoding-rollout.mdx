@@ -1,0 +1,63 @@
+---
+title: Plan the rollout
+module: 04-encoding
+order: 1
+prompt: You must add a required `currency` field to an order record with 40 million existing rows, across a service that deploys with a rolling upgrade. Write the plan.
+difficulty: core
+topics: [compatibility, migration, rollout]
+---
+
+Adding a required field breaks forward compatibility, so a single deploy cannot
+work. Write the sequence of steps that can.
+
+<Reveal>
+
+**The rule: a change that breaks one direction becomes three deploys, and the
+middle one is the one people skip.**
+
+**Step 1 — deploy code that tolerates both shapes.**
+
+Add `currency` as an *optional* field with a default. New code writes it; new
+code reading an old record without it falls back to the default. Old instances
+still running ignore the field entirely, because it is additive.
+
+At this point both directions hold, so the rolling deploy is safe. Nothing in
+the database has changed yet.
+
+**Step 2 — backfill the 40 million rows.**
+
+In batches, with a rate limit, resumable from where it stopped. Not one
+transaction — a 40-million-row update holds locks and generates enough WAL to
+cause its own incident.
+
+Two questions have to be answered before this starts, and they are product
+questions rather than engineering ones: what currency do historical orders get,
+and how do you know? If the answer is "GBP, because we only operated in the UK
+until last month" that is fine, but it must be written down, because in a year
+someone will ask why every pre-2026 order says GBP.
+
+Verify by counting: `SELECT count(*) WHERE currency IS NULL` should reach zero
+and stay there. The "stay there" part matters — if it stops falling, something
+is still writing rows without it, which means step 1 was incomplete.
+
+**Step 3 — make it required.**
+
+Only once the count is zero and has been zero for long enough that any lagging
+instance is gone. Now add the `NOT NULL` constraint and remove the default
+handling from the code, if you want to.
+
+**What makes this go wrong:**
+
+- **Skipping step 2's verification** and going straight to the constraint. The
+  migration fails on the first null row, usually with a lock held.
+- **Backfilling before step 1 is fully rolled out.** Instances still running the
+  old code keep writing rows without the field, so the backfill never converges.
+- **Deploying steps 1 and 3 together** because they are both "the currency
+  change" in the ticket. This is the single most common version of this
+  incident.
+
+**Worth adding:** if the field can be derived rather than backfilled — from the
+account's country, say — consider computing it on read for old rows instead of
+rewriting 40 million of them. The cheapest migration is the one you do not run.
+
+</Reveal>

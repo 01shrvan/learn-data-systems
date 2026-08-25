@@ -1,0 +1,153 @@
+---
+title: The Same Problem in Three Places
+module: 04-encoding
+order: 4
+summary: Through a database, through a service, through a message queue — compatibility looks different in each, and the differences are all about who upgrades when.
+minutes: 11
+objectives:
+  - Explain why data flowing through a database has the longest compatibility horizon
+  - Describe the data-loss trap when an old service rewrites a record it partly understands
+  - Say why asynchronous message passing decouples deploys and what it costs
+---
+
+import Quiz from '../../../components/mdx/Quiz';
+
+Encoding is only interesting because data moves. Where it moves changes who has
+to agree with whom, and for how long.
+
+## Through a database
+
+The writer is your application. The reader is your application, later. Possibly
+years later, possibly a version nobody remembers writing.
+
+<KeyIdea>
+A database is a message to your future self, sent by a program that no longer
+exists. Its compatibility horizon is not the length of a deploy — it is the
+lifetime of the data.
+</KeyIdea>
+
+There is a specific trap here that people meet exactly once and never forget.
+
+An old version of the service reads a record containing a field it does not know
+about, modifies one attribute, and writes the whole record back. The unknown
+field is gone — not because anything failed, but because the old code
+round-tripped through an object model that had no place to put it.
+
+```text
+stored     { id, name, preferences }        written by v2
+v1 reads   { id, name }                     preferences is unknown, dropped
+v1 writes  { id, name }                     preferences is now permanently lost
+```
+
+No error is raised. Nobody notices until a v2 instance reads that record and
+finds the field missing. The fix is to **preserve unknown fields through a
+read-modify-write cycle**, which some libraries do automatically and many do
+not — worth checking rather than assuming, because the failure is silent and
+permanent.
+
+<Callout type="note" title="Why migrations are rarer than you would think">
+`ALTER TABLE ADD COLUMN` is usually instantaneous on modern databases because it
+records the new column in the schema and returns a default for rows that predate
+it. Nothing is rewritten. Rewriting a large table is expensive, so systems avoid
+it — which means the *physical* rows in your database are a museum of every
+shape you have ever used, translated on read.
+</Callout>
+
+## Through a service
+
+Two programs, upgraded independently, communicating in real time.
+
+**REST and HTTP APIs.** Compatibility is by convention: add optional fields,
+ignore unknown ones, never change the meaning of an existing field. When
+something must break, version the endpoint — `/v2/orders` — and run both until
+the clients migrate. Public APIs live with old clients essentially forever; a
+mobile app from three years ago is still out there and still making requests.
+
+**RPC frameworks** — gRPC, Thrift — use the schema formats from the last lesson,
+so compatibility is enforced by the encoding rather than by convention. That is a
+real advantage, and it does not remove the problem: adding a required field
+still breaks old clients, whatever the framework promises.
+
+<Callout type="trap" title="RPC is not a local function call">
+The abstraction is the danger. A local call either runs or does not; a remote
+call can time out with the work already done, succeed with the response lost, or
+be retried and executed twice. Latency varies by orders of magnitude, arguments
+must be serialisable, and the callee may be a version older than the caller.
+
+Treating it as a function call means never handling any of that — which is why
+the frameworks that pretended hardest that the network was invisible aged the
+worst.
+</Callout>
+
+## Through a message queue
+
+The producer writes a message. Sometime later — seconds, or hours — a consumer
+reads it. Possibly several consumers, possibly ones the producer has never heard
+of.
+
+This decouples deploys almost entirely, and that is the main reason to do it:
+
+- The producer does not need to know who consumes, or how many.
+- A consumer can be down for an hour without the producer noticing.
+- New consumers can be added without touching the producer.
+- Messages can be replayed to reprocess history.
+
+The compatibility consequence is that **messages must be forward and backward
+compatible for as long as they might sit in the queue or be replayed** — and if
+you replay from the beginning of a retained log, that is the entire history of
+the system.
+
+<Callout type="warning" title="The consumer you forgot about">
+The property that makes queues valuable — the producer does not know who is
+listening — is also what makes them dangerous to change. You cannot check every
+consumer before altering a message, because you do not have a list. Schema
+registries exist for exactly this: a central place that refuses to accept a
+schema that would break existing consumers, so the check happens at publish time
+instead of in production.
+</Callout>
+
+## The pattern across all three
+
+| | Who upgrades when | Horizon | Enforcement |
+| --- | --- | --- | --- |
+| Database | You, eventually | Lifetime of the data | Whatever you remember |
+| Service | Both sides, independently | Length of client support | Convention or schema |
+| Message queue | Nobody coordinates | Retention plus replay | Schema registry, or hope |
+
+The database column is the one people underestimate. A service contract breaks
+loudly and immediately. A message-format mistake surfaces when a consumer next
+runs. A database compatibility mistake surfaces in eighteen months, in a report
+someone runs for the first time, and by then the data is gone.
+
+<Quiz
+  client:visible
+  id="m4l4-dataflow"
+  question="Your service adds a `tags` field. During the deploy, some v1 instances read records containing it, update one attribute, and save. What is the risk?"
+  choices={[
+    {
+      text: "The v1 instances crash on the unknown field.",
+      why: "They will not, if the decoder ignores unknown fields — which most do. The problem is worse precisely because nothing crashes."
+    },
+    {
+      text: "v1 silently drops `tags` when it writes the record back, losing data permanently.",
+      why: "Correct. v1 decoded into an object model with no place for `tags`, so re-encoding omits it. No error, no log line, and the data is gone even after every instance is on v2."
+    },
+    {
+      text: "The database rejects the write because the schema does not match.",
+      why: "The write is a valid record; it is simply missing a field. Nothing at the database level knows that field was supposed to be preserved."
+    },
+    {
+      text: "Nothing — the deploy window is short enough to ignore.",
+      why: "The window bounds how many records are damaged, not whether they are. Every record a v1 instance rewrites during those minutes loses its tags forever."
+    }
+  ]}
+  answer={1}
+/>
+
+## What to take away
+
+Compatibility is the same question everywhere — can both sides handle each
+other's data — but the horizon differs wildly. Requests are transient, messages
+last as long as retention, and database records outlive every version of the
+code. Preserve unknown fields, register your message schemas, and treat the
+database as the case where mistakes are permanent.

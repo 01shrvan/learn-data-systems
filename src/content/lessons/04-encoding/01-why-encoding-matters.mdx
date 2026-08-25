@@ -1,0 +1,133 @@
+---
+title: Your Application Is Two Versions At Once
+module: 04-encoding
+order: 1
+summary: For the length of a deploy, old code and new code run side by side against the same data. Everything about schema change follows from that one fact.
+minutes: 8
+objectives:
+  - Explain why a rolling upgrade requires compatibility in both directions
+  - Distinguish backward from forward compatibility without confusing them
+  - Identify which direction a proposed change breaks
+---
+
+import Quiz from '../../../components/mdx/Quiz';
+
+You deploy. For the next few minutes, some servers run v1 and some run v2.
+Requests hit both. They share one database.
+
+That is not an edge case to be tidied away — it is the normal condition of every
+system that deploys without downtime. And it means your data format has to
+satisfy two different programs at the same time.
+
+<KeyIdea>
+**Backward compatible**: new code can read data written by old code.
+**Forward compatible**: old code can read data written by new code.
+
+Backward is the easy one — the new version knows what the old one looked like.
+Forward is harder, because the old version must tolerate something that did not
+exist when it was written.
+</KeyIdea>
+
+The names are worth getting straight, because half the confusion in schema
+discussions is two people using them in opposite directions. The trick that
+works: the adjective describes what the **new code** can cope with. Backward
+compatible code reaches *backward* in time to read old data. Forward compatible
+data can be read by code from the past, reaching *forward*.
+
+## Why both directions, at once
+
+During a rolling deploy, both happen simultaneously:
+
+```text
+v2 server writes a record  ──→  v1 server reads it     needs forward compat
+v1 server writes a record  ──→  v2 server reads it     needs backward compat
+```
+
+Neither is optional, because you do not control which instance handles which
+request. If either direction fails, some fraction of traffic hits a version that
+cannot parse what it was given, and the failure rate is proportional to how far
+through the deploy you are — which is why these incidents look so strange in
+graphs, ramping up and then resolving as the rollout completes.
+
+<Callout type="trap" title="Database data is worse than requests">
+A malformed request fails once and the client retries. A record written to a
+database is read by every version of your code from now until someone deletes
+it — which is often never.
+
+Your v9 code will read rows written by v1, and v1 could not have anticipated v9.
+This is why "the schema is whatever the application says it is" ages so poorly:
+five years of accumulated shapes are still on disk, and the application that
+wrote most of them no longer exists.
+</Callout>
+
+## The direction each change breaks
+
+Once you have the two directions, evaluating a change becomes mechanical.
+
+**Adding an optional field** — safe both ways. New readers apply a default when
+it is absent; old readers ignore what they do not recognise.
+
+**Adding a required field** — breaks forward compatibility. Old writers never
+sent it, so the new reader meets data with a hole and no default to fill it.
+This is the single most common broken deploy in the industry.
+
+**Removing an optional field** — safe both ways, for the mirror-image reasons.
+
+**Removing a required field** — breaks backward compatibility. The old reader
+demands a field the new writer has stopped sending.
+
+**Renaming a field** — breaks both directions, unless the encoding identifies
+fields by something other than their name. Which is a large hint about what the
+next two lessons are for.
+
+<Callout type="note" title="The rule that falls out">
+Only ever add optional fields, and only ever remove optional fields. Anything
+else needs a multi-step rollout: ship code that tolerates both shapes, migrate
+the data, then ship code that assumes the new shape. Three deploys, not one —
+and the middle step is the one people skip.
+</Callout>
+
+## Where this bites in practice
+
+- **A mobile app.** You cannot force an upgrade. Some users run a version from
+  2023, and your server must still speak to it. Forward compatibility is not a
+  deploy-window concern here, it is permanent.
+- **A message queue.** Producers and consumers deploy independently, and
+  messages sit in the queue across the boundary. A message written by v2 may be
+  consumed by v1 an hour later.
+- **A public API.** Your clients are other companies. They upgrade when they
+  feel like it, which may be never.
+- **An event log or data lake.** Records are kept deliberately forever, and the
+  whole point is that future code will analyse them.
+
+<Quiz
+  client:visible
+  id="m4l1-direction"
+  question="You add a required `currency` field to an order record and deploy. Some orders fail to load. Which compatibility broke, and on which instances?"
+  choices={[
+    {
+      text: "Backward compatibility, on the old instances.",
+      why: "Backward compatibility is about new code reading old data. The failures here are new code meeting data that lacks a field it insists on — which is the other direction."
+    },
+    {
+      text: "Forward compatibility, on the new instances reading orders written before the change.",
+      why: "Correct. Old writers never sent `currency` and there is no default, so the new reader finds a required field missing. It fails on every order written before the deploy — which is most of them."
+    },
+    {
+      text: "Both directions, since the field is new.",
+      why: "Adding a field is safe in the backward direction: an old reader never knew to want it, so an extra field it does not recognise is harmless. Only the forward direction breaks."
+    },
+    {
+      text: "Neither — this is a validation bug, not a compatibility one.",
+      why: "The validation is the mechanism, but the cause is structural: a required field with no default cannot be satisfied by data written before it existed. Loosening the validation is precisely the fix, and it is a compatibility fix."
+    }
+  ]}
+  answer={1}
+/>
+
+## What to take away
+
+Two versions of your code are always running, and durable data outlives every
+version that ever touched it. Evaluate a change by asking what breaks in each
+direction — and when one direction breaks, split the deploy rather than hoping
+the window is short.

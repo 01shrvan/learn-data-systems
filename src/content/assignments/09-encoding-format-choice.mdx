@@ -1,0 +1,62 @@
+---
+title: Three formats, three places
+module: 04-encoding
+order: 2
+prompt: One company needs a format for a public API, for internal service-to-service RPC, and for an event archive kept for seven years. Same choice for all three?
+difficulty: warmup
+topics: [json, protobuf, avro]
+---
+
+Pick a format for each and say what decided it. Note where the answers differ
+and why.
+
+<Reveal>
+
+**No — three different answers, because the constraints barely overlap.**
+
+**Public API: JSON.**
+
+The consumers are other companies, using languages you do not control, debugging
+with curl. Readability is worth far more than bytes here, and every client
+already has a parser. The volume is low enough that size is irrelevant.
+
+The cost you accept: no schema enforcement, so compatibility is by convention —
+add optional fields, ignore unknown ones, never reinterpret an existing field.
+Publish an OpenAPI spec so at least the contract is written down, and remember
+that a strict validator rejecting unknown fields quietly destroys forward
+compatibility.
+
+**Internal RPC: Protobuf, over gRPC.**
+
+Both ends are yours, so nobody needs to read the bytes. Volume is high enough
+that a threefold size reduction is real money in bandwidth and latency. Schemas
+are stable and hand-maintained, which suits tag numbers — a human assigns them
+and a human keeps them reserved.
+
+The advantage over convention is that compatibility is enforced by the encoding
+rather than remembered by a person. Renames are free; unknown fields are
+skipped; the generated code is available in every language you use.
+
+**Event archive: Avro.**
+
+This is the one people get wrong by defaulting to Protobuf for both internal
+cases.
+
+Avro writes no tags at all, only values, so it produces the smallest encoding of
+the three — which over seven years of events is a meaningful storage bill. The
+writer's schema goes in the file header once and is amortised over millions of
+records, so the usual objection does not apply to large files.
+
+More importantly, schema resolution is by *name* against a writer's schema
+travelling with the data. That means the archive is self-describing: code
+written in 2033 can read a file from 2026 by being handed the schema that wrote
+it, without anyone having preserved a tag registry for seven years. With
+Protobuf you would be relying on `reserved` declarations surviving a decade of
+refactors — a bet on organisational memory rather than on a property of the
+format.
+
+**The pattern:** text where humans and unknown clients are; tagged binary where
+both ends are yours and schemas are hand-maintained; writer's-schema binary
+where data outlives the code and must stay self-describing.
+
+</Reveal>

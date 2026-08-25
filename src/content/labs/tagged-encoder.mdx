@@ -1,0 +1,55 @@
+---
+title: Write a Tagged Binary Encoder
+module: 04-encoding
+order: 1
+summary: Build the format from lesson 3 — varints, tags, length prefixes — then use it to reproduce the silent data-loss bug and fix it.
+difficulty: stretch
+minutes: 60
+code: tagged-encoder
+after: 04-encoding/04-modes-of-dataflow
+---
+
+This is the longest lab in the course, and the only one where the final test
+reproduces a production bug rather than checking a function.
+
+Bytes are numbers 0–255 in a plain array, so you can print your output and read
+it. The wire format per field:
+
+```text
+[tag varint][wire type byte][payload]
+
+wire type 0   varint payload, no length prefix
+wire type 1   length varint, then that many bytes of UTF-8
+```
+
+## What to implement
+
+**`writeVarint` / `readVarint`** — seven bits of data per byte, high bit as a
+continuation flag. Get the boundaries right: 127 is one byte, 128 is two.
+
+**`encode(record, schema)`** — write present fields in ascending tag order. A
+test decodes your output as text and asserts that no field *name* appears in it;
+that is the property the whole format exists for.
+
+**`decode(bytes, schema)`** — return `{ record, unknown }`. A field whose tag is
+not in your schema must be skipped using its wire type and length, and kept in
+`unknown` rather than thrown away.
+
+**`update(bytes, schema, changes)`** — decode, apply changes, re-encode,
+**preserving unknown fields**.
+
+<Callout type="warning" title="The last test is the lesson">
+The final test writes a record with v2's schema, updates it with v1's schema,
+and then reads it back with v2. If `update` drops what it did not understand,
+the currency field is gone — no error, no log line, permanently.
+
+That is the read-modify-write trap from lesson 4, and this is the one place in
+the course where you get to cause it on purpose and then fix it.
+</Callout>
+
+<Callout type="trap" title="Skipping needs the wire type, not the schema">
+It is tempting to look up the field to know how long it is. You cannot — the
+whole point is that your schema has never heard of it. The wire type byte and
+the length prefix are the only information available, and they are sufficient.
+That is why the format has them.
+</Callout>
