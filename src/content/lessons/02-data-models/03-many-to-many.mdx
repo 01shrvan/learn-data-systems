@@ -1,0 +1,150 @@
+---
+title: Many-to-Many Brings the Joins Back
+module: 02-data-models
+order: 3
+summary: Every document model eventually grows a reference, then a second one, then an application-level join loop. This is the oldest argument in databases and it has already happened twice.
+minutes: 10
+objectives:
+  - Recognise the point at which a document model has quietly become a relational one
+  - Explain why joins move to the application rather than disappearing
+  - Give the historical reason relational databases won the first time this argument happened
+furtherReading:
+  - label: "Codd (1970) — A Relational Model of Data for Large Shared Data Banks"
+    href: https://www.seas.upenn.edu/~zives/03f/cis550/codd.pdf
+---
+
+import Quiz from '../../../components/mdx/Quiz';
+
+Start with the résumé document from the last lesson. Watch what happens as
+requirements arrive.
+
+**"Company pages should have a logo and a description."** Companies are now
+entities. You add a `companies` collection and put `companyId` on each position.
+That is one reference.
+
+**"Show everyone who worked at Acme."** You query positions by `companyId`, get
+a list of person ids, then fetch those people. That is a join, executed by your
+code, in a loop.
+
+**"Recommend people who worked at the same company at overlapping times."** Now
+you are joining positions to positions through companies, with a date-range
+predicate.
+
+<KeyIdea>
+Nothing about the document model prevented any of this. It just moved the join
+from the database — which has a query planner, statistics, and thirty years of
+work on join algorithms — into your application, which has a `for` loop.
+</KeyIdea>
+
+## Why this direction is one-way
+
+The pressure only ever runs toward more references, because the forces that
+create many-to-many relationships are the ordinary forces of a product growing
+up:
+
+- **Something that was a string becomes an entity.** A tag needs a colour. An
+  industry needs a canonical list. A skill needs to be searchable. Every one of
+  these turns an embedded value into a shared record.
+- **Someone asks a question in the reverse direction.** You stored positions
+  under people; they want people under companies.
+- **A rule needs to hold across records.** "No two employees can have the same
+  badge number" cannot be enforced inside a single document, because the
+  document does not know about the others.
+
+You will not find the reverse pressure. Nothing in a maturing product says
+"actually, let us make this entity into a duplicated string again."
+
+<Callout type="trap" title="The application join is where the N+1 lives">
+Fetch 50 positions, then loop and fetch each company by id: that is 51 round
+trips, and it is invisible in code review because it looks like ordinary
+iteration. The database version is one query. The N+1 problem is not really an
+ORM problem — it is what happens whenever a join is performed by code that
+cannot see the whole query at once.
+</Callout>
+
+## This argument is older than you think
+
+<Callout type="history" title="It has already happened twice">
+In the 1970s the dominant model was **hierarchical** — IMS, tree-structured
+records, exactly the document model's shape. It handled one-to-many beautifully
+and many-to-many badly. Two camps proposed answers.
+
+The **network model** (CODASYL) let a record have multiple parents, with
+pointers between records. It could express many-to-many, but a query was a
+manual traversal of an access path, and the programmer had to know the physical
+route through the data. Change the structure and the queries broke.
+
+The **relational model** (Codd) proposed something stranger: throw away the
+pointers, put everything in flat tables, and let the *database* work out the
+access path at query time. It seemed wasteful — why recompute a path you could
+store?
+
+Relational won, and the reason is worth remembering: because the query planner
+could change its mind. As data grew and distributions shifted, the same query
+found a new plan without anyone rewriting the application.
+
+The document model is not a return to CODASYL — it is closer to the
+hierarchical model, and modern document stores have secondary indexes and
+aggregation pipelines that IMS did not. But the shape of the trade-off is the
+same one, and the modern version of "the programmer knows the access path" is a
+`for` loop full of `findById`.
+</Callout>
+
+## Where the line actually is
+
+This is not an argument that documents are wrong. It is an argument about which
+question you are answering.
+
+**Documents fit when** the relationships are a tree, you load the tree whole,
+and the shape varies between records. Event payloads, product catalogues with
+wildly different attributes, activity logs, anything write-once.
+
+**Relations fit when** entities are shared, queries run in several directions,
+and rules must hold across records. Anything with users, permissions, money, or
+reporting — which is most business software.
+
+<KeyIdea label="The honest summary">
+Choose the document model when your data really is a tree and you know which way
+the queries run. Choose the relational model when you expect to be surprised.
+</KeyIdea>
+
+<Callout type="note" title="The distinction is blurring anyway">
+Postgres has had JSON columns with indexes on nested fields for years, so you
+can keep a genuinely tree-shaped attribute inside a relational row. MongoDB has
+had joins in its aggregation pipeline since 2016, and transactions since 2018.
+The models are converging because both camps were half right, which is a good
+reason to pick on the shape of your data rather than on the label on the
+product.
+</Callout>
+
+<Quiz
+  client:visible
+  id="m2l3-drift"
+  question="A document store holds `projects`, each embedding an array of team-member objects with name and role. What is the clearest sign the model has outgrown itself?"
+  choices={[
+    {
+      text: "Some projects have hundreds of members, making documents large.",
+      why: "A real performance concern — unbounded arrays hurt in a store that rewrites whole documents. But it is a sizing problem, not a signal that the relationship was modelled wrongly."
+    },
+    {
+      text: "Someone asks which projects a given person is on, and you scan every project to answer it.",
+      why: "Correct. Members were modelled as owned children of a project, but a person belongs to many projects — that is many-to-many. The query runs against the grain of the model, and scanning everything is the symptom."
+    },
+    {
+      text: "Roles need to be renamed from 'dev' to 'engineer' across all projects.",
+      why: "This one hurts, and it is a genuine cost of embedding — but it is a one-off migration. The deeper problem is structural, and it shows up on every query, not once."
+    },
+    {
+      text: "Two projects list the same person with slightly different name spellings.",
+      why: "A real symptom, and closely related — it is what happens when there is no single authoritative record for a person. But the query-direction failure is the clearer structural signal."
+    }
+  ]}
+  answer={1}
+/>
+
+## What to take away
+
+Many-to-many is where document models start paying rent. The joins do not go
+away when you leave the relational model; they move somewhere with less
+information and worse tooling. Decide whether you want them written in SQL by a
+planner, or in JavaScript by you.

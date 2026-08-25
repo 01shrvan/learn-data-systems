@@ -1,0 +1,166 @@
+---
+title: When the Relationships Are the Data
+module: 02-data-models
+order: 5
+summary: Some questions are about the connections rather than the things. Once traversal depth becomes a variable, both documents and tables start straining.
+minutes: 10
+objectives:
+  - Identify the query shape that a graph model handles and a relational one struggles with
+  - Read a property-graph traversal and say what it returns
+  - Decide honestly whether a problem justifies a graph database or just a recursive query
+furtherReading:
+  - label: "openCypher — the query language specification"
+    href: https://opencypher.org/
+---
+
+import Quiz from '../../../components/mdx/Quiz';
+
+Relational and document models both assume you mostly know the shape of a query
+in advance: this table joins that one, this document contains those children.
+
+Some questions do not work that way.
+
+> Is there any chain of introductions from me to this person, and how long is it?
+
+You cannot write that as a fixed number of joins, because the answer *is* the
+number of joins. Every hop is another `JOIN`, and you do not know how many hops
+until you have found the path.
+
+<KeyIdea>
+Reach for a graph model when the **number of steps is part of the answer** —
+when queries traverse an unknown or variable number of relationships. That
+single property predicts the fit better than anything about the domain.
+</KeyIdea>
+
+## The property graph
+
+Two kinds of thing:
+
+- **Vertices** — the entities. Each has an id, labels (`Person`, `City`), and
+  properties.
+- **Edges** — the relationships. Each has a start vertex, an end vertex, a type
+  (`LIVES_IN`, `WORKED_AT`), and its own properties.
+
+The important structural point is that **edges are first-class**. An edge has
+its own identity and its own attributes, so `WORKED_AT` can carry `from` and
+`to` dates. In a relational schema that is a join table; the difference is that
+a graph engine stores the edges adjacent to their vertices, so following one is
+a pointer hop rather than an index lookup.
+
+<Callout type="note" title="Why that changes the cost curve">
+A relational join looks up rows in an index — logarithmic in table size, and
+you pay it again at every level of depth. A graph traversal follows stored
+adjacency, so each hop costs roughly the number of edges on that vertex,
+regardless of how large the graph is. For a five-hop query on a large dataset
+this is the difference between a plan that finishes and one that does not.
+</Callout>
+
+## Reading a traversal
+
+Cypher (Neo4j's language, now standardised as openCypher) draws the pattern with
+ASCII art. Arrows are edges; parentheses are vertices:
+
+```cypher
+MATCH (me:Person {name: 'Ada'})-[:KNOWS*1..4]-(them:Person {name: 'Grace'})
+RETURN length(path)
+```
+
+`[:KNOWS*1..4]` means *follow one to four `KNOWS` edges in either direction*.
+The variable-length part is the piece that has no clean relational equivalent —
+you are asking the engine to search paths, not to join a known number of tables.
+
+A more everyday one:
+
+```cypher
+MATCH (p:Person)-[w:WORKED_AT]->(c:Company)<-[:WORKED_AT]-(other:Person)
+WHERE p.name = 'Ada' AND other <> p
+RETURN DISTINCT other.name, c.name
+```
+
+Read it as a shape: Ada worked at some company, and someone else also worked at
+that company. Return them. The query looks like the picture you would draw on a
+whiteboard, which is most of why people like these languages.
+
+## SQL can do this, and it is not fun
+
+Recursive common table expressions handle variable-depth traversal:
+
+```sql
+WITH RECURSIVE reachable AS (
+  SELECT knower_id, known_id, 1 AS depth
+    FROM knows WHERE knower_id = :me
+  UNION ALL
+  SELECT k.knower_id, k.known_id, r.depth + 1
+    FROM knows k
+    JOIN reachable r ON k.knower_id = r.known_id
+   WHERE r.depth < 4
+)
+SELECT DISTINCT known_id, MIN(depth) FROM reachable GROUP BY known_id;
+```
+
+It works. It is standard SQL, it runs in Postgres today, and it needs no new
+database. It is also considerably harder to read than the Cypher, and it gets
+harder as the pattern gets richer — add "only edges created after 2020, and stop
+early if you reach a company vertex" and the recursive CTE becomes something
+you write comments above.
+
+<KeyIdea label="The honest recommendation">
+Depth two or three, on data you already store relationally? Write the recursive
+CTE and keep one database. Traversal is the *core* of the product, depth is
+genuinely unbounded, and you are writing new versions of that CTE every week?
+That is when a graph database earns the operational cost of existing.
+</KeyIdea>
+
+## Where graphs actually earn their keep
+
+- **Fraud detection.** The signal is structural: these five accounts share a
+  device, a phone number, and a funding source, through three intermediaries.
+- **Recommendations from behaviour.** People who liked this also liked that,
+  followed several hops out.
+- **Permissions and org hierarchies.** "Can this user access this resource"
+  where access flows through nested groups, roles and delegation of unbounded
+  depth.
+- **Dependency and impact analysis.** If this service degrades, what breaks —
+  transitively?
+- **Knowledge graphs.** Heterogeneous entities with heterogeneous relationships,
+  where the schema genuinely varies per fact.
+
+<Callout type="trap" title="Having relationships is not having a graph problem">
+Every application has relationships between entities; that is what foreign keys
+are for. The question is not whether your data *is* a graph — all of it is. It
+is whether your **queries traverse an unknown depth**. Social features with
+"friends" and "friends of friends" are two fixed hops, which is two joins, which
+is a perfectly ordinary relational query.
+</Callout>
+
+<Quiz
+  client:visible
+  id="m2l5-graph-fit"
+  question="Which requirement most clearly justifies a graph model over a well-indexed relational schema?"
+  choices={[
+    {
+      text: "Show a user's followers and who those followers follow.",
+      why: "Two hops, known in advance. Two joins in SQL, indexed on both sides. No traversal search is involved."
+    },
+    {
+      text: "Given a compromised service, list everything that transitively depends on it, however deep the chain.",
+      why: "Correct. Depth is unbounded and is part of the answer — you cannot write a fixed number of joins, and each additional hop multiplies the relational cost while a traversal follows stored adjacency."
+    },
+    {
+      text: "Store products whose attributes differ wildly between categories.",
+      why: "A schema-flexibility problem, which is what document models or a JSON column solve. The relationships here are unremarkable."
+    },
+    {
+      text: "Compute total revenue per region per month.",
+      why: "An aggregation over rows — the case column-oriented analytical stores are built for, and the one covered in Module 3. Almost no relationship traversal at all."
+    }
+  ]}
+  answer={1}
+/>
+
+## What to take away
+
+The trigger for a graph model is variable traversal depth, not the presence of
+relationships. When you see it, first check whether a recursive CTE will do —
+and reach for a dedicated graph engine when traversal is the product rather
+than a feature of it.

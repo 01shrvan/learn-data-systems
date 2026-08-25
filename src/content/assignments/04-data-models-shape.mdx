@@ -1,0 +1,49 @@
+---
+title: Choose the model, then defend the choice
+module: 02-data-models
+order: 1
+prompt: A recipe app stores recipes with ingredients, steps and photos. Would you model it as documents or relations? What single new requirement would flip your answer?
+difficulty: core
+topics: [document, relational, modelling]
+---
+
+Pick one, give the reasoning from the shape of the relationships, then name the
+requirement that would change your mind.
+
+<Reveal>
+
+**Documents, initially.** A recipe is a genuine tree: its steps belong to it and
+nothing else, they are always read together with it, and they have no meaning
+outside it. Steps are ordered, and an array preserves that ordering for free
+where a relational schema needs an explicit `position` column that everything
+must remember to sort by. You load a recipe whole and render it whole, which is
+exactly the case locality is good at.
+
+**What flips it: ingredients becoming entities.**
+
+The moment someone asks for any of these —
+
+- "show me every recipe using miso"
+- "filter out recipes containing peanuts"
+- "how much does this recipe cost at today's prices"
+- "convert all quantities to grams"
+
+— an ingredient stops being a string on a recipe and becomes a shared record
+with its own allergens, price and density. Recipes then reference ingredients
+many-to-many with an edge that carries its own data (quantity, unit,
+preparation), which is a join table wearing a different hat.
+
+The strongest single trigger is **dietary filtering**, because it is a query in
+the reverse direction — from ingredient to recipes — over data that must be
+authoritative rather than a free-typed string. "Contains peanuts" being wrong
+because someone typed "peanut" is not a formatting inconsistency.
+
+A good answer names *a* trigger and explains it in terms of query direction.
+A weak answer picks a database and reasons from the database's marketing.
+
+The pragmatic real-world design, worth mentioning: relational recipes and
+steps, with ingredients as a proper table, and the rendered recipe cached as a
+document for reads. That is not fence-sitting — it is putting the authoritative
+model where correctness lives and the tree-shaped copy where the reads are.
+
+</Reveal>

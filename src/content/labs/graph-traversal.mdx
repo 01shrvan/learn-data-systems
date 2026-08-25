@@ -1,0 +1,50 @@
+---
+title: Traverse a Property Graph
+module: 02-data-models
+order: 1
+summary: Answer the questions a relational schema struggles with — reachability at unknown depth, shortest paths, and overlapping tenures — by walking edges yourself.
+difficulty: core
+minutes: 40
+code: graph-traversal
+after: 02-data-models/05-graphs
+---
+
+The last lesson claimed that variable-depth traversal is the thing graphs are
+for. This lab makes you feel it, by having you write the traversal by hand.
+
+`makeGraph()` is provided. It gives you three accessors — `vertex(id)`,
+`out(id, type)` and `in(id, type)` — which is roughly the adjacency a graph
+engine keeps. Everything else is yours.
+
+## What to implement
+
+**`reachable(graph, startId, type, maxDepth)`** — every vertex within
+`maxDepth` hops, as a `Map` of id to shortest depth. Two things to get right:
+the relationships here are symmetric, so an incoming edge counts as much as an
+outgoing one; and the fixture graph contains a cycle, so a traversal without a
+visited set will run until the lab times out.
+
+**`shortestPath(graph, fromId, toId, type)`** — the vertex ids along the
+shortest route, both ends included, or `null` when there is none.
+
+**`colleagues(graph, personId)`** — people who worked at the same company over
+an *overlapping* period. `WORKED_AT` edges carry `{ from, to }` and a `to` of
+`null` means still employed. Two half-open ranges overlap when each starts
+before the other ends.
+
+**`degreesOfSeparation(graph, aId, bId)`** — hops between two people over
+`KNOWS`, `0` for the same person, `-1` when unreachable.
+
+<Callout type="trap" title="Depth-first will pass some tests and fail others">
+A depth-first walk finds *a* path, not the shortest one. On this graph it can
+reach `cy` the long way round and record depth 3 where the answer is 2. Explore
+breadth-first: expand everything at depth `n` before touching depth `n + 1`, and
+the first time you see a vertex is by a shortest route.
+</Callout>
+
+<Callout type="note" title="Why the timeout matters here">
+The cycle test is the only one in the course that can hang instead of failing.
+That is deliberate — an unguarded traversal is exactly the bug that takes down a
+service, and the four-second timeout is a much friendlier version of the
+lesson than production is.
+</Callout>

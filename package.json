@@ -6,8 +6,9 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "astro check",
-    "sync": "astro sync"
+    "check": "astro check && node scripts/check-labs.mjs",
+    "sync": "astro sync",
+    "check:labs": "node scripts/check-labs.mjs"
   },
   "type": "module",
   "dependencies": {

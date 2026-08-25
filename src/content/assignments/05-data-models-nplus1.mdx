@@ -1,0 +1,48 @@
+---
+title: Find the join that is not there
+module: 02-data-models
+order: 2
+prompt: A page takes 4 seconds to load. The slow-query log shows no query over 3ms. Where has the time gone, and how would you confirm it?
+difficulty: warmup
+topics: [declarative, n+1, measurement]
+---
+
+Every individual query is fast and the page is slow. Explain the mechanism, then
+say how you would prove it rather than guess it.
+
+<Reveal>
+
+**It is almost certainly an N+1: hundreds of individually fast queries, executed
+in a loop, each paying a full round trip.**
+
+Four hundred queries at 3ms of database time plus 7ms of round trip is four
+seconds of page time and 1.2 seconds of query time — so the slow-query log,
+which only sees each statement in isolation, reports nothing wrong. Every
+component is behaving well; the composite is not, which is the same failure
+shape as the very first lesson in this course.
+
+The reason it hides so well is that the join was never expressed. The database
+saw four hundred small correct queries and had no opportunity to plan one join,
+because nothing ever told it a join was wanted.
+
+**How to confirm it, in order of effort:**
+
+1. **Count the queries per request**, not their durations. Most ORMs and APM
+   agents will do this; a request that issues 400 statements is diagnosed
+   already. This is the single most useful number and almost nobody logs it.
+2. **Look at the shape of the log during one request.** N+1 is visually
+   obvious: the same statement repeated with a different parameter, hundreds of
+   times in a row.
+3. **Compare database time against wall time.** 1.2s of query time inside a 4s
+   request says the remainder is round trips and serialisation, not query
+   execution.
+
+**The fix** is to make the whole request one declarative statement — a join, or
+a single `IN` over the ids you collected — so the planner can see the shape of
+what you want. Most ORMs expose this as eager loading or an include.
+
+**The wrong fix**, worth naming because it is common: adding indexes. The
+queries are already 3ms. There is nothing to speed up. The problem is how many
+there are.
+
+</Reveal>

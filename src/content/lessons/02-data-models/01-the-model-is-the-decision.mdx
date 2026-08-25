@@ -1,0 +1,152 @@
+---
+title: The Data Model Is the Decision
+module: 02-data-models
+order: 1
+summary: Every layer of a system hides the one below it. The data model is the layer you cannot hide, because it decides which future questions are cheap to ask.
+minutes: 8
+objectives:
+  - Describe the stack of models between a real-world fact and the bytes on a disk
+  - Explain why a data model constrains what the application can express, not just how it stores things
+  - Recognise when a modelling choice is being made by default rather than on purpose
+---
+
+import Quiz from '../../../components/mdx/Quiz';
+
+Software is built by hiding things. The application hides the database, the
+database hides the filesystem, the filesystem hides the block device, the block
+device hides magnetism or trapped charge. Each layer offers a clean model and
+refuses to discuss what is underneath.
+
+That works remarkably well — until one layer's model does not fit what you are
+trying to say. Then everything above it becomes an elaborate apology.
+
+## The stack, concretely
+
+A single fact — *Ada works at Acme since 2021* — passes through several models
+on its way to a disk:
+
+1. **The real world.** People, employers, the fuzzy concept of "works at" which
+   covers full-time, contract, secondment and three other cases.
+2. **The application model.** Objects, structs, records. `Employment { person,
+   company, startedAt }`. Already a decision: is employment a thing, or a field
+   on a person?
+3. **The storage model.** Rows in tables, or a document, or a graph edge. Now
+   you have committed to how it can be queried.
+4. **Bytes.** Pages, index entries, log records — Module 3's territory.
+
+Each translation loses something. The interesting losses happen between steps
+2 and 3, and that is what this module is about.
+
+<KeyIdea>
+A data model does not merely *store* your application's ideas. It decides which
+ideas are cheap to express, which are expensive, and which are impossible
+without changing the model.
+</KeyIdea>
+
+## Why this decision outranks the others
+
+You can replace a web framework in a quarter. You can rewrite a service in a
+sprint if you must. You do not casually change how ten million rows are shaped,
+because every query, every index, every report, and every integration that ever
+touched them assumes the old shape.
+
+So the data model is the decision with the longest half-life in the project —
+and it is routinely made in the first week, by whoever set up the repository,
+before anybody understands the domain.
+
+<Callout type="trap" title="The default is still a choice">
+"We used Postgres because that's what we use" is a data-modelling decision
+disguised as an infrastructure one. So is "we started with Mongo because we did
+not know the schema yet." Neither is wrong. Both are frequently made without
+anyone stating what the data actually looks like — which is the one input that
+should decide it.
+</Callout>
+
+## The question that actually chooses
+
+Not "SQL or NoSQL." Not "which database is fastest." The question is about the
+shape of your relationships, and it has three parts:
+
+**How does the data relate to itself?** Is it a tree — a thing with parts that
+belong to it and nothing else? A web — things that reference each other in many
+directions? Or a list of independent records that barely touch?
+
+**Which way do the queries run?** Do you fetch one root object and everything
+under it? Or do you start from a leaf and ask which roots reference it? The
+second direction is where a wrong model starts to hurt.
+
+**What changes, and how often?** Data that is written once and read forever
+tolerates duplication. Data that is edited constantly punishes it, because every
+copy is a chance to disagree.
+
+<Callout type="note" title="Where the rest of this module goes">
+The next three lessons take these one at a time: trees and the document model,
+webs and why they drag joins back in, and how query languages let you say what
+you want without saying how to get it. The last lesson covers the case where the
+relationships *are* the data, and a graph model wins outright.
+</Callout>
+
+## A worked example of the loss
+
+Suppose you model a résumé as a document, because a résumé really is a tree —
+one person, their jobs, their schools, all belonging to that person alone:
+
+```json
+{
+  "name": "Ada",
+  "positions": [
+    { "company": "Acme", "title": "Engineer", "from": 2021 }
+  ]
+}
+```
+
+This is a good fit. Fetching a résumé is one read. Nothing dangles.
+
+Now the product team asks: *show me everyone who has worked at Acme.*
+
+Suddenly "Acme" is not a leaf on Ada's tree — it is a shared entity that many
+trees point at. The string `"Acme"` appears in ten thousand documents, spelled
+nine different ways, and the question you have been asked runs in the direction
+your model cannot follow.
+
+<KeyIdea label="The pattern">
+A model breaks not when the data changes, but when a query arrives that runs
+*against the grain* of the relationships you encoded. Most modelling regret is
+the discovery of a direction you did not anticipate.
+</KeyIdea>
+
+That does not mean the document model was wrong. It means it encoded an
+assumption — *companies are attributes of people, not entities in their own
+right* — and that assumption has now expired.
+
+<Quiz
+  client:visible
+  id="m2l1-direction"
+  question="A team stores blog posts as documents with an embedded array of tag strings. Which new requirement most directly threatens the model?"
+  choices={[
+    {
+      text: "Posts need a word count field.",
+      why: "A new scalar attribute on the root object is the cheapest possible change in a document model. Add it and move on."
+    },
+    {
+      text: "Tags need their own description, colour and moderator, editable in one place.",
+      why: "Correct. A tag stops being a string belonging to a post and becomes an entity that posts reference. The relationship reverses direction, and the embedded copies are now duplicated state that can disagree."
+    },
+    {
+      text: "Posts need to be listed newest-first.",
+      why: "An ordering concern, answered by an index on a field that already exists. It does not change what relates to what."
+    },
+    {
+      text: "Posts need a draft flag.",
+      why: "Another scalar on the root object. It changes which posts you show, not how the data relates to itself."
+    }
+  ]}
+  answer={1}
+/>
+
+## What to take away
+
+The data model is where your assumptions about the domain get written down in a
+form that is expensive to change. Make the choice deliberately, from the shape
+of the relationships and the direction of the queries — and expect to discover
+one direction you did not plan for, because everybody does.

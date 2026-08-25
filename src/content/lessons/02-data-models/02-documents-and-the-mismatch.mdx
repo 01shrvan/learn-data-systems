@@ -1,0 +1,166 @@
+---
+title: Documents, Tables, and the Mismatch Between Them
+module: 02-data-models
+order: 2
+summary: Objects in memory are trees. Relational tables are not. Everything people love and hate about ORMs lives in that gap.
+minutes: 11
+objectives:
+  - State the object-relational mismatch precisely and give an example of it in your own code
+  - Explain what locality buys a document store and what it costs
+  - Use the embed-or-reference trade deliberately rather than by habit
+furtherReading:
+  - label: "Martin Fowler — OrmHate (on what ORMs are actually for)"
+    href: https://martinfowler.com/bliki/OrmHate.html
+---
+
+import Quiz from '../../../components/mdx/Quiz';
+import EmbedVsReferenceSim from '../../../components/sim/EmbedVsReferenceSim';
+
+In your program, a résumé is one object. It has a list of positions, each with a
+company and dates, and a list of qualifications. You can hold the whole thing in
+one variable and pass it around.
+
+In a relational database it is four tables and three joins.
+
+That gap has a name.
+
+<KeyIdea>
+The **object-relational mismatch** is the friction between the tree-shaped
+objects an application works with and the flat, normalised tables a relational
+database prefers. It is not a bug in either model. They are shaped for
+different jobs.
+</KeyIdea>
+
+Most of an ORM's code — and most of the frustration with ORMs — is the
+translation layer this gap requires. The layer is not the problem; the gap is
+real, and something has to cross it. The problem is when the layer pretends the
+gap is not there.
+
+## What the document model does about it
+
+A document store's answer is direct: if the application wants a tree, store a
+tree.
+
+```json
+{
+  "_id": "ada",
+  "name": "Ada",
+  "positions": [
+    { "company": "Acme", "title": "Engineer", "from": 2021 },
+    { "company": "Initech", "title": "Intern", "from": 2019, "to": 2020 }
+  ],
+  "education": [{ "school": "Bletchley", "degree": "BSc" }]
+}
+```
+
+One document. One read. No joins, no translation layer, no impedance.
+
+The property doing the work here is **locality**: everything you need is stored
+together, so fetching it is one seek instead of several. On a nested structure
+you fetch whole, that is a genuine and significant win.
+
+<Callout type="note" title="Locality cuts both ways">
+Locality helps when you need most of the document most of the time. It hurts
+when you need a small part of a large one: many document stores must load and
+rewrite the entire document even to update a single field, so a 2MB document
+with a counter in it is an expensive counter. The rule of thumb that follows —
+keep documents small, and avoid unbounded arrays inside them — is really a
+statement about how locality is implemented.
+</Callout>
+
+## The one-to-many test
+
+The document model fits when the relationship is genuinely **one-to-many and
+owned**: the children belong to this parent, only this parent, and nobody else
+needs to address them independently.
+
+Positions on a résumé pass that test. Line items on an order pass it. Comments
+on a post *usually* pass it, until someone asks for "all comments by this user,
+newest first" and suddenly comments need to be addressable on their own.
+
+The test is not "is it a list?" It is: **would anything outside this document
+ever need to point at one of these children, or query across all of them?**
+
+## Embed or reference
+
+The moment two documents need the same thing, you have a decision.
+
+**Embed** a copy in each document: reads are one operation, and every edit to
+the shared thing must find and rewrite every copy.
+
+**Reference** by id: one authoritative copy, edits are a single write, and every
+read pays for an extra lookup.
+
+Put numbers on it and the crossover is easy to find:
+
+<EmbedVsReferenceSim client:visible />
+
+Notice what dominates. When the shared entity is effectively immutable — a
+country name, a historical exchange rate, the price *at the time of purchase* —
+embedding is close to free. When it changes and thousands of copies exist,
+embedding turns a one-row update into a fan-out write, and a partially failed
+fan-out leaves documents that disagree with each other.
+
+<Callout type="trap" title="Not all duplication is denormalisation">
+Storing the price a customer actually paid on the order line is not a
+denormalised copy of the product price — it is a different fact. Product price
+is "what we charge now"; order line price is "what they paid then." Conflating
+them creates the famous bug where last year's invoices change when you run a
+sale. When you find duplication, ask whether it is a stale copy or a distinct
+fact that merely looks similar.
+</Callout>
+
+## What each model gives you
+
+|  | Document | Relational |
+| --- | --- | --- |
+| Fetching a whole tree | One read | A join per level |
+| Schema changes | Write new shape, read old shape | `ALTER TABLE`, applies to all rows |
+| Many-to-many | Awkward; needs references and application joins | The thing it was designed for |
+| Ad-hoc queries across children | Weak unless anticipated | Strong, and often just an index away |
+| Enforcing a rule across records | Application's job | Constraints, done once |
+
+<Callout type="history" title="Schema-on-read is still a schema">
+"Schemaless" is marketing. A document store does not enforce a schema on write;
+your code still assumes one on read. The choice is between **schema-on-write**,
+where the database rejects a bad shape, and **schema-on-read**, where your
+application encounters it at 2am in production.
+
+Schema-on-read is a genuine advantage when documents are heterogeneous or the
+shape is still moving — you can start writing the new shape today and migrate
+readers gradually. It is a genuine liability when the shape is stable and
+uniform, because the rule still exists, it just is not written down anywhere the
+database can check.
+</Callout>
+
+<Quiz
+  client:visible
+  id="m2l2-embed"
+  question="An e-commerce order stores a full copy of the shipping address at checkout, rather than referencing the customer's address record. Is this a modelling mistake?"
+  choices={[
+    {
+      text: "Yes — the address is duplicated, so a customer moving leaves stale data on the order.",
+      why: "This treats the copy as a cache of the current address. It is not. An order's shipping address is a record of where the parcel was actually sent."
+    },
+    {
+      text: "No — the order's address is a historical fact, not a copy of a current value.",
+      why: "Correct. If the customer moves, last month's order must still show where it was delivered. Referencing the live address would silently rewrite history — the bug this design exists to prevent."
+    },
+    {
+      text: "Yes — it should reference the address and keep a version history of address records.",
+      why: "Workable but far more machinery for the same outcome, and every reader now has to resolve the right version at the right time. Copying an immutable fact at the moment it becomes a fact is simpler and harder to get wrong."
+    },
+    {
+      text: "It depends on how often customers move house.",
+      why: "The frequency changes how often you would notice the bug, not whether the design is right. Even one customer moving makes a referenced address wrong on the historical order."
+    }
+  ]}
+  answer={1}
+/>
+
+## What to take away
+
+The mismatch is real and someone always pays for it. Documents pay on
+relationships; tables pay on assembly. Choose by asking whether your children
+are owned by exactly one parent — and when you duplicate data, be sure you are
+copying a fact rather than caching a value.
